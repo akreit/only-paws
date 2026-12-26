@@ -61,6 +61,29 @@ describe('people page', () => {
     expect(searchPeople).not.toHaveBeenCalled()
   })
 
+  it('renders the Open to meeting badge, neighborhood, and passes area filter on search', async () => {
+    searchPeople.mockResolvedValue(
+      response({
+        people: [{ ...person, neighborhood: 'Kreuzberg', homeCity: 'Berlin', discoverable: true }],
+      })
+    )
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const card = wrapper.find('[data-testid="person-card"]')
+    expect(card.find('[data-testid="open-to-meeting-badge"]').text()).toContain('Open to meeting')
+    expect(card.text()).toContain('Kreuzberg, Berlin')
+    expect(card.find('[data-testid="view-person-link"]').exists()).toBe(true)
+
+    await wrapper.find('#people-area').setValue('Kreuzberg')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(searchPeople).toHaveBeenLastCalledWith(
+      expect.objectContaining({ area: 'Kreuzberg', page: 1 })
+    )
+  })
+
   it('renders result cards with the bucketed distance', async () => {
     const wrapper = mountPage()
     await flushPromises()

@@ -15,8 +15,10 @@ export const PEOPLE_CARD_SELECT = {
   ...PUBLIC_USER_SELECT,
   bio: true,
   homeCity: true,
+  neighborhood: true,
   hasDog: true,
   dogName: true,
   dogBreed: true,
   lookingFor: true,
+  discoverable: true,
 } as const

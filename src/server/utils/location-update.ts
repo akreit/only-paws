@@ -21,9 +21,20 @@ const EDITABLE_FIELDS = [
   'boardingServiceType',
   'boardingCageFree',
   'boardingOvernightStaff',
+  'coveredSeating',
+  'largeDogsWelcome',
+  'hasTimeRestrictions',
+  'timeRestrictionsNote',
 ]
 
-export interface LocationUpdateData {
+export interface DealbreakerUpdateData {
+  coveredSeating?: boolean | null
+  largeDogsWelcome?: boolean | null
+  hasTimeRestrictions?: boolean | null
+  timeRestrictionsNote?: string | null
+}
+
+export interface LocationUpdateData extends DealbreakerUpdateData {
   type?: LocationType
   leashRequired?: boolean | null
   offLeashArea?: boolean | null
@@ -40,6 +51,45 @@ export interface LocationUpdateData {
 }
 
 export type LocationUpdateResult = { data: LocationUpdateData } | { error: string }
+
+export function parseDealbreakerFields(
+  input: Record<string, unknown>
+): { data: DealbreakerUpdateData } | { error: string } {
+  const data: DealbreakerUpdateData = {}
+
+  for (const field of ['coveredSeating', 'largeDogsWelcome', 'hasTimeRestrictions'] as const) {
+    const value = input[field]
+    if (value === undefined) continue
+    if (value !== null && typeof value !== 'boolean') {
+      return { error: `${field} must be a boolean or null` }
+    }
+    data[field] = value
+  }
+
+  if (input.timeRestrictionsNote !== undefined) {
+    const value = input.timeRestrictionsNote
+    if (value !== null && typeof value !== 'string') {
+      return { error: 'timeRestrictionsNote must be a string or null' }
+    }
+    const trimmed = value?.trim() ?? ''
+    if (trimmed.length > MAX_TIME_RESTRICTIONS_NOTE_LENGTH) {
+      return {
+        error: `timeRestrictionsNote must be at most ${MAX_TIME_RESTRICTIONS_NOTE_LENGTH} characters`,
+      }
+    }
+    data.timeRestrictionsNote = trimmed || null
+  }
+
+  // When restrictions are explicitly None (false) or Unknown (null), never keep a stale note
+  if (data.hasTimeRestrictions === false || data.hasTimeRestrictions === null) {
+    if (data.timeRestrictionsNote) {
+      return { error: 'timeRestrictionsNote can only be set when hasTimeRestrictions is true' }
+    }
+    data.timeRestrictionsNote = null
+  }
+
+  return { data }
+}
 
 /** Validates a PATCH /api/locations/[id] body without touching the database. */
 export function parseLocationUpdate(body: unknown): LocationUpdateResult {
@@ -131,6 +181,12 @@ export function parseLocationUpdate(body: unknown): LocationUpdateResult {
       data.amenities = JSON.stringify([...new Set<string>(value)])
     }
   }
+
+  const dealbreakers = parseDealbreakerFields(input)
+  if ('error' in dealbreakers) {
+    return dealbreakers
+  }
+  Object.assign(data, dealbreakers.data)
 
   if (Object.keys(data).length === 0) {
     return { error: 'At least one field to update is required' }

@@ -20,6 +20,13 @@ export async function requireDbUser(event: H3Event) {
   )
 }
 
+export async function getOptionalDbUser(event: H3Event) {
+  const clerkUserId = typeof getOptionalAuth === 'function' ? getOptionalAuth(event) : null
+  if (!clerkUserId) return null
+
+  return withDatabaseErrorHandling(() => prisma.user.findUnique({ where: { clerkUserId } }))
+}
+
 type CurrentUserSource = {
   id: string
   clerkUserId: string
@@ -28,6 +35,7 @@ type CurrentUserSource = {
   bio: string | null
   avatarUrl: string | null
   homeCity: string | null
+  neighborhood?: string | null
   hasDog: boolean
   dogName: string | null
   dogBreed: string | null
@@ -38,6 +46,7 @@ type CurrentUserSource = {
   profilePhotoUrl: string | null
   profilePhotoPublicId: string | null
   discoverable: boolean
+  discoverablePromptDismissedAt?: Date | null
   approxLatitude: number | null
   approxLongitude: number | null
   approxLocationUpdatedAt: Date | null
@@ -53,6 +62,7 @@ export function toCurrentUser(user: CurrentUserSource) {
     bio: user.bio,
     avatarUrl: user.avatarUrl,
     homeCity: user.homeCity,
+    neighborhood: user.neighborhood ?? null,
     hasDog: user.hasDog,
     dogName: user.dogName,
     dogBreed: user.dogBreed,
@@ -64,6 +74,7 @@ export function toCurrentUser(user: CurrentUserSource) {
     profilePhotoPublicId: user.profilePhotoPublicId,
     // Meet people: whether a location is set, never the coordinates (or jitter)
     discoverable: user.discoverable,
+    discoverablePromptDismissed: user.discoverablePromptDismissedAt != null,
     hasApproxLocation: user.approxLatitude != null && user.approxLongitude != null,
     approxLocationUpdatedAt: user.approxLocationUpdatedAt,
   }

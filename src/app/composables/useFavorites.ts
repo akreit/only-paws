@@ -1,5 +1,6 @@
 import type { Location } from '~/types'
 import { markLocationsChanged } from '~/utils/locations-cache'
+import { useDiscoverablePrompt } from '~/composables/useDiscoverablePrompt'
 
 interface FavoriteEntry {
   locationId: string
@@ -9,6 +10,7 @@ interface FavoriteEntry {
 export function useFavorites() {
   const userStore = useUserStore()
   const notifications = useNotificationsStore()
+  const { triggerAfterMeaningfulAction } = useDiscoverablePrompt()
   const loading = ref(false)
 
   // `silent` is for background loads, which log instead of toasting
@@ -51,6 +53,7 @@ export function useFavorites() {
       markLocationsChanged()
       userStore.addFavorite(locationId)
       notifications.success('Added to favorites!')
+      triggerAfterMeaningfulAction()
     } catch (error) {
       notifications.error('Failed to add favorite')
       throw error

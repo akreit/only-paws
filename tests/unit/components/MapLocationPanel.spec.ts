@@ -40,7 +40,8 @@ describe('MapLocationPanel', () => {
     expect(w.text()).toContain('Leash optional')
     expect(w.text()).toContain('No pit bulls')
     expect(w.text()).toContain('Water bowls')
-    expect(w.find('a[href="tel:+1 555-123-4567"]').exists()).toBe(true)
+    expect(w.find('a[href="tel:+15551234567"]').exists()).toBe(true)
+    expect(w.find('[data-testid="map-panel-call"]').attributes('href')).toBe('tel:+15551234567')
     expect(w.find('a[href="https://example.com"]').exists()).toBe(true)
 
     const img = w.find('img')
@@ -63,6 +64,7 @@ describe('MapLocationPanel', () => {
     expect(w.find('img').exists()).toBe(false)
     expect(w.find('ul[aria-label="Dog-friendly features"]').exists()).toBe(false)
     expect(w.find('a[href^="tel:"]').exists()).toBe(false)
+    expect(w.find('[data-testid="map-panel-call"]').exists()).toBe(false)
     expect(w.text()).toContain('(0 reviews)')
     expect(w.text()).not.toContain('Website')
   })
@@ -79,6 +81,7 @@ describe('MapLocationPanel', () => {
 
     expect(w.text()).toContain('4.5')
     expect(w.find('a[href="tel:5551234567"]').text()).toBe('(555) 123-4567')
+    expect(w.find('[data-testid="map-panel-call"]').attributes('href')).toBe('tel:5551234567')
   })
 
   it('emits close from the X button and the Escape key inside the panel', async () => {
@@ -160,7 +163,8 @@ describe('MapLocationPanel', () => {
     expect(w.find('[data-testid="boarding-fact-pills"]').text()).toContain(
       'Overnight staff on site'
     )
-    expect(w.find('[data-testid="panel-cta-call"]').attributes('href')).toBe('tel:+1 555-123-4567')
+    // One-tap Call from #62; sanitizeTelHref keeps digits and a leading +
+    expect(w.find('[data-testid="map-panel-call"]').attributes('href')).toBe('tel:+15551234567')
     expect(w.find('[data-testid="panel-cta-instagram"]').attributes('href')).toBe(
       'https://instagram.com/pawsdaycare'
     )
@@ -180,7 +184,8 @@ describe('MapLocationPanel', () => {
       'Home boarding · Approximate area'
     )
     expect(w.text()).toContain('Approximate area: Northside')
-    expect(w.find('[data-testid="panel-cta-call"]').exists()).toBe(false)
+    expect(w.find('[data-testid="map-panel-call"]').exists()).toBe(false)
+    expect(w.find('a[href^="tel:"]').exists()).toBe(false)
     expect(w.find('[data-testid="panel-cta-website"]').exists()).toBe(false)
   })
 })

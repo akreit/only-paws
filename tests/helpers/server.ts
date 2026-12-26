@@ -1,17 +1,19 @@
 import { vi } from 'vitest'
 import { withDatabaseErrorHandling } from '../../src/server/utils/database'
-import { requireDbUser, toCurrentUser } from '../../src/server/utils/user'
+import { getOptionalDbUser, requireDbUser, toCurrentUser } from '../../src/server/utils/user'
 import {
+  CHECK_IN_SUMMARY_SELECT,
   LOCATION_DETAIL_INCLUDE,
   LOCATION_LIST_INCLUDE,
   withAverageRating,
+  withLocationDetail,
 } from '../../src/server/utils/location'
 import {
   enforcePeopleSearchLimit,
   throwRateLimited,
 } from '../../src/server/utils/people-rate-limit'
 import { PEOPLE_CARD_SELECT, PUBLIC_USER_SELECT } from '../../src/server/utils/public-user'
-import { parseLocationUpdate } from '../../src/server/utils/location-update'
+import { parseDealbreakerFields, parseLocationUpdate } from '../../src/server/utils/location-update'
 import { parseReviewUpdate } from '../../src/server/utils/review-update'
 
 export function makeError(opts: { statusCode: number; message: string; data?: unknown }) {
@@ -48,11 +50,28 @@ export function setupServerMocks() {
       upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
+    placeCheckIn: {
+      findMany: vi.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
+      deleteMany: vi.fn(),
+    },
+    chatRequest: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
+    },
     $queryRaw: vi.fn(),
+    $transaction: vi.fn(),
   }
 
   const useRuntimeConfig = vi.fn().mockReturnValue({ public: { cloudinaryCloudName: 'demo' } })
   const requireAuth = vi.fn()
+  const getOptionalAuth = vi.fn().mockReturnValue(null)
   const getQuery = vi.fn().mockReturnValue({})
   const readBody = vi.fn().mockResolvedValue({})
   const getRouterParam = vi.fn()
@@ -62,6 +81,7 @@ export function setupServerMocks() {
 
   vi.stubGlobal('prisma', prisma)
   vi.stubGlobal('requireAuth', requireAuth)
+  vi.stubGlobal('getOptionalAuth', getOptionalAuth)
   vi.stubGlobal('useRuntimeConfig', useRuntimeConfig)
   vi.stubGlobal('getQuery', getQuery)
   vi.stubGlobal('readBody', readBody)
@@ -72,20 +92,25 @@ export function setupServerMocks() {
   vi.stubGlobal('withDatabaseErrorHandling', withDatabaseErrorHandling)
   // Real implementation, driven by the mocked requireAuth/prisma
   vi.stubGlobal('requireDbUser', requireDbUser)
+  vi.stubGlobal('getOptionalDbUser', getOptionalDbUser)
   vi.stubGlobal('enforcePeopleSearchLimit', enforcePeopleSearchLimit)
   vi.stubGlobal('throwRateLimited', throwRateLimited)
   vi.stubGlobal('toCurrentUser', toCurrentUser)
   vi.stubGlobal('PUBLIC_USER_SELECT', PUBLIC_USER_SELECT)
   vi.stubGlobal('PEOPLE_CARD_SELECT', PEOPLE_CARD_SELECT)
+  vi.stubGlobal('CHECK_IN_SUMMARY_SELECT', CHECK_IN_SUMMARY_SELECT)
   vi.stubGlobal('LOCATION_LIST_INCLUDE', LOCATION_LIST_INCLUDE)
   vi.stubGlobal('LOCATION_DETAIL_INCLUDE', LOCATION_DETAIL_INCLUDE)
   vi.stubGlobal('withAverageRating', withAverageRating)
+  vi.stubGlobal('withLocationDetail', withLocationDetail)
+  vi.stubGlobal('parseDealbreakerFields', parseDealbreakerFields)
   vi.stubGlobal('parseLocationUpdate', parseLocationUpdate)
   vi.stubGlobal('parseReviewUpdate', parseReviewUpdate)
 
   return {
     prisma,
     requireAuth,
+    getOptionalAuth,
     useRuntimeConfig,
     getQuery,
     readBody,

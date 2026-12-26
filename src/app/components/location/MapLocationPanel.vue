@@ -88,6 +88,12 @@
         </li>
       </ul>
 
+      <PlaceFreshnessBar
+        :location="location"
+        :is-signed-in="isSignedIn"
+        @updated="emit('freshnessUpdated', $event)"
+      />
+
       <p class="text-sm text-gray-600">
         📍 {{ isHomeBoarding ? `Approximate area: ${location.address}` : location.address }}
       </p>
@@ -110,10 +116,10 @@
         </li>
       </ul>
 
-      <div v-if="safePhoneHref || safeWebsiteHref || safeIgHref" class="space-y-1 text-sm">
-        <div v-if="safePhoneHref && location.phone">
+      <div v-if="telHref || safeWebsiteHref || safeIgHref" class="space-y-1 text-sm">
+        <div v-if="telHref && location.phone">
           📞
-          <a :href="safePhoneHref" class="text-blue-600 hover:underline">
+          <a :href="telHref" class="text-blue-600 hover:underline">
             {{ formatPhoneNumber(location.phone) }}
           </a>
         </div>
@@ -141,14 +147,14 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2">
         <a
-          v-if="safePhoneHref"
-          :href="safePhoneHref"
-          data-testid="panel-cta-call"
-          class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          v-if="telHref"
+          :href="telHref"
+          data-testid="map-panel-call"
+          class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50"
         >
-          Call
+          📞 Call
         </a>
         <a
           v-if="safeIgHref"
@@ -183,7 +189,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { BoardingSetupType, LocationType, type Location } from '~/types'
+import { BoardingSetupType, LocationType, type FreshnessSummary, type Location } from '~/types'
 import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS, LOCATION_TYPE_COLORS } from '~/utils/constants'
 import { formatPhoneNumber, formatRating } from '~/utils/formatters'
 import { parseAmenities } from '~/utils/helpers'
@@ -193,16 +199,22 @@ import {
   formatBoardingSetupBadge,
   safeExternalUrl,
   safeInstagramUrl,
-  safeTelHref,
 } from '#shared/utils/boarding'
 import Rating from '~/components/ui/Rating.vue'
+import PlaceFreshnessBar from '~/components/location/PlaceFreshnessBar.vue'
 
 interface Props {
   location: Location
+  isSignedIn?: boolean
 }
 
-const props = defineProps<Props>()
-const emit = defineEmits<{ close: [] }>()
+const props = withDefaults(defineProps<Props>(), {
+  isSignedIn: false,
+})
+const emit = defineEmits<{
+  close: []
+  freshnessUpdated: [freshness: FreshnessSummary]
+}>()
 
 const root = ref<HTMLElement>()
 const heading = ref<HTMLElement>()
@@ -212,6 +224,7 @@ const reviewCount = computed(
   () => props.location._count?.reviews ?? props.location.reviews?.length ?? 0
 )
 const favoriteCount = computed(() => props.location._count?.favorites ?? 0)
+const telHref = computed(() => sanitizeTelHref(props.location.phone))
 
 const isBoarding = computed(() => props.location.type === LocationType.DAYCARE_BOARDING)
 const isHomeBoarding = computed(
@@ -221,7 +234,6 @@ const boardingSetupBadge = computed(() =>
   isBoarding.value ? formatBoardingSetupBadge(props.location.boardingSetupType) : null
 )
 const boardingPills = computed(() => boardingFactPills(props.location))
-const safePhoneHref = computed(() => safeTelHref(props.location.phone))
 const safeWebsiteHref = computed(() => safeExternalUrl(props.location.website))
 const safeIgHref = computed(() => safeInstagramUrl(props.location.instagramHandle))
 

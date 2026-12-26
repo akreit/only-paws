@@ -147,6 +147,10 @@
         v-model:off-leash-area="form.offLeashArea"
         v-model:breed-restrictions="form.breedRestrictions"
         v-model:amenities="form.amenities"
+        v-model:covered-seating="form.coveredSeating"
+        v-model:large-dogs-welcome="form.largeDogsWelcome"
+        v-model:has-time-restrictions="form.hasTimeRestrictions"
+        v-model:time-restrictions-note="form.timeRestrictionsNote"
       />
     </div>
 
@@ -370,6 +374,10 @@ function createInitialFormState() {
       null) as BoardingServiceType | null,
     boardingCageFree: props.initialLocation.boardingCageFree ?? null,
     boardingOvernightStaff: props.initialLocation.boardingOvernightStaff ?? null,
+    coveredSeating: props.initialLocation.coveredSeating ?? null,
+    largeDogsWelcome: props.initialLocation.largeDogsWelcome ?? null,
+    hasTimeRestrictions: props.initialLocation.hasTimeRestrictions ?? null,
+    timeRestrictionsNote: props.initialLocation.timeRestrictionsNote ?? '',
   }
 }
 
@@ -514,6 +522,19 @@ async function handleSubmit() {
           boardingServiceType: form.value.boardingServiceType,
           boardingCageFree: form.value.boardingCageFree,
           boardingOvernightStaff: form.value.boardingOvernightStaff,
+        }
+      : {}),
+    ...(form.value.coveredSeating !== null ? { coveredSeating: form.value.coveredSeating } : {}),
+    ...(form.value.largeDogsWelcome !== null
+      ? { largeDogsWelcome: form.value.largeDogsWelcome }
+      : {}),
+    ...(form.value.hasTimeRestrictions !== null
+      ? {
+          hasTimeRestrictions: form.value.hasTimeRestrictions,
+          timeRestrictionsNote:
+            form.value.hasTimeRestrictions === true
+              ? form.value.timeRestrictionsNote.trim() || null
+              : null,
         }
       : {}),
   }

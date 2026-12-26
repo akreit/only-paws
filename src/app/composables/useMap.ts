@@ -86,17 +86,30 @@ export function useMap() {
     position: { lat: number; lng: number }
     title?: string
     icon?: google.maps.Icon | google.maps.Symbol
+    draggable?: boolean
     onClick?: () => void
+    onDragEnd?: (position: { lat: number; lng: number }) => void
   }): google.maps.Marker {
     const marker = new google.maps.Marker({
       map: options.map,
       position: options.position,
       title: options.title,
       icon: options.icon,
+      draggable: options.draggable,
     })
 
     if (options.onClick) {
       marker.addListener('click', options.onClick)
+    }
+
+    if (options.onDragEnd) {
+      const handleDragEnd = options.onDragEnd
+      marker.addListener('dragend', () => {
+        const pos = marker.getPosition()
+        if (pos) {
+          handleDragEnd({ lat: pos.lat(), lng: pos.lng() })
+        }
+      })
     }
 
     return marker

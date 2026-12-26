@@ -67,6 +67,11 @@ model Location {
   offLeashArea      Boolean?
   amenities         String?
 
+  // Walking stretch attributes (only for WALKING_STRETCH locations)
+  sidewalkLowTraffic Boolean?
+  shadedWellLit      Boolean?
+  bestTimeOfDay      BestTimeOfDay?
+
   createdBy   User   @relation(fields: [createdById], references: [id])
   createdById String
 
@@ -182,5 +187,13 @@ enum LocationType {
   TRAINING_CENTER
   GROOMER
   VETERINARIAN
+  WALKING_STRETCH
   OTHER
+}
+
+enum BestTimeOfDay {
+  EARLY_MORNING
+  DAYTIME
+  EVENING
+  ANYTIME
 }

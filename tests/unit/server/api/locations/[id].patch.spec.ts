@@ -114,4 +114,72 @@ describe('PATCH /api/locations/[id]', () => {
     })
     expect(result).toMatchObject({ id: 'loc-1', type: 'CAFE', averageRating: 4.5 })
   })
+  it('updates walking attributes on a WALKING_STRETCH location', async () => {
+    mocks.readBody.mockResolvedValue({
+      sidewalkLowTraffic: true,
+      shadedWellLit: null,
+      bestTimeOfDay: 'EVENING',
+    })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+      sidewalkLowTraffic: true,
+      shadedWellLit: null,
+      bestTimeOfDay: 'EVENING',
+      reviews: [],
+    })
+
+    const result = await handler(createMockEvent())
+
+    expect(mocks.prisma.location.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'loc-1' },
+        data: {
+          sidewalkLowTraffic: true,
+          shadedWellLit: null,
+          bestTimeOfDay: 'EVENING',
+        },
+      })
+    )
+    expect(result).toMatchObject({ id: 'walk-1', bestTimeOfDay: 'EVENING' })
+  })
+
+  it('clears walking attributes when switching away from WALKING_STRETCH or updating a non-walking place', async () => {
+    mocks.readBody.mockResolvedValue({
+      type: 'PARK',
+      sidewalkLowTraffic: true,
+    })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'walk-1',
+      type: 'PARK',
+      reviews: [],
+    })
+
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.location.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          type: 'PARK',
+          sidewalkLowTraffic: null,
+          shadedWellLit: null,
+          bestTimeOfDay: null,
+        },
+      })
+    )
+  })
+
+  it('returns 400 for an invalid bestTimeOfDay', async () => {
+    mocks.readBody.mockResolvedValue({ bestTimeOfDay: 'NOON' })
+
+    await expectStatus(400, 'Invalid bestTimeOfDay')
+  })
 })

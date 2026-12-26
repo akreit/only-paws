@@ -1,11 +1,20 @@
-import { LocationType } from '@prisma/client'
+import { LocationType, type BestTimeOfDay } from '@prisma/client'
 
 const LOCATION_TYPES: string[] = Object.values(LocationType)
 
 export const MAX_BREED_RESTRICTIONS_LENGTH = 500
 
 /** The only fields a place may change after creation; everything else stays immutable. */
-const EDITABLE_FIELDS = ['type', 'leashRequired', 'offLeashArea', 'breedRestrictions', 'amenities']
+const EDITABLE_FIELDS = [
+  'type',
+  'leashRequired',
+  'offLeashArea',
+  'breedRestrictions',
+  'amenities',
+  'sidewalkLowTraffic',
+  'shadedWellLit',
+  'bestTimeOfDay',
+]
 
 export interface LocationUpdateData {
   type?: LocationType
@@ -14,6 +23,9 @@ export interface LocationUpdateData {
   breedRestrictions?: string | null
   /** JSON-encoded string array, as stored in the database */
   amenities?: string | null
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
 }
 
 export type LocationUpdateResult = { data: LocationUpdateData } | { error: string }
@@ -72,6 +84,20 @@ export function parseLocationUpdate(body: unknown): LocationUpdateResult {
       }
       data.amenities = JSON.stringify([...new Set<string>(value)])
     }
+  }
+
+  const walkingParsed = parseWalkingStretchAttributes(input)
+  if ('error' in walkingParsed) {
+    return { error: walkingParsed.error }
+  }
+  if (walkingParsed.data.sidewalkLowTraffic !== undefined) {
+    data.sidewalkLowTraffic = walkingParsed.data.sidewalkLowTraffic
+  }
+  if (walkingParsed.data.shadedWellLit !== undefined) {
+    data.shadedWellLit = walkingParsed.data.shadedWellLit
+  }
+  if (walkingParsed.data.bestTimeOfDay !== undefined) {
+    data.bestTimeOfDay = walkingParsed.data.bestTimeOfDay as BestTimeOfDay | null
   }
 
   if (Object.keys(data).length === 0) {

@@ -49,6 +49,10 @@ const GOOGLE_PLACE_TYPE_MAPPINGS: Array<{
     locationType: LocationType.GROOMER,
   },
   {
+    matches: ['dog_day_care_center', 'pet_boarding_service'],
+    locationType: LocationType.DAYCARE_BOARDING,
+  },
+  {
     matches: ['dog_trainer', 'training_center'],
     locationType: LocationType.TRAINING_CENTER,
   },

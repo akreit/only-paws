@@ -42,6 +42,20 @@
             </button>
           </div>
 
+          <div
+            v-if="isSignedIn && selectedType === LocationType.DAYCARE_BOARDING"
+            class="mt-3 border-t border-gray-100 pt-3"
+          >
+            <button
+              type="button"
+              data-testid="add-home-boarding-btn"
+              class="inline-flex w-full items-center justify-center rounded-lg border border-orange-300 bg-orange-50 px-3 py-1.5 text-sm font-medium text-orange-900 transition-colors hover:bg-orange-100"
+              @click="handleAddHomeBoarding"
+            >
+              + Add Daycare or Home Boarding
+            </button>
+          </div>
+
           <div v-if="isSignedIn" class="mt-3 border-t border-gray-100 pt-3">
             <button
               type="button"
@@ -182,7 +196,13 @@
   <!-- Add Location Modal -->
   <Modal
     v-model="showAddModal"
-    :title="selectedPlace ? `Add ${selectedPlace.name}` : 'Add Location'"
+    :title="
+      selectedPlace
+        ? `Add ${selectedPlace.name}`
+        : manualAddLocation
+          ? 'Add Daycare or Home Boarding'
+          : 'Add Location'
+    "
     size="lg"
   >
     <AddLocationForm
@@ -190,6 +210,13 @@
       :initial-location="selectedPlaceInput"
       :lock-basic-fields="true"
       :show-basic-info-section="false"
+      @submitted="handleLocationAdded"
+    />
+    <AddLocationForm
+      v-else-if="manualAddLocation"
+      :initial-location="manualAddLocation"
+      :lock-basic-fields="false"
+      :show-basic-info-section="true"
       @submitted="handleLocationAdded"
     />
   </Modal>
@@ -205,6 +232,7 @@
 
 <script setup lang="ts">
 import {
+  BoardingSetupType,
   LocationType,
   type CreateLocationInput,
   type FreshnessSummary,
@@ -243,6 +271,7 @@ const locationPanel = ref<InstanceType<typeof MapLocationPanel>>()
 const locateControl = ref<HTMLElement>()
 const locateControlReady = ref(false)
 const showAddModal = ref(false)
+const manualAddLocation = ref<Partial<CreateLocationInput> | null>(null)
 const showWalkingModal = ref(false)
 const pinDropMode = ref(false)
 const draftPinPosition = ref<{ lat: number; lng: number } | null>(null)
@@ -499,6 +528,19 @@ async function handleAddSelectedPlace() {
     return
   }
 
+  manualAddLocation.value = null
+  showAddModal.value = true
+}
+
+function handleAddHomeBoarding() {
+  dismissAll()
+  const center = mapInstance?.getCenter()
+  manualAddLocation.value = {
+    type: LocationType.DAYCARE_BOARDING,
+    boardingSetupType: BoardingSetupType.HOME_BOARDING,
+    latitude: center ? center.lat() : DEFAULT_MAP_CENTER.lat,
+    longitude: center ? center.lng() : DEFAULT_MAP_CENTER.lng,
+  }
   showAddModal.value = true
 }
 
@@ -508,6 +550,7 @@ function handleOpenLocation(locationId: string) {
 
 async function handleLocationAdded(location: Location) {
   showAddModal.value = false
+  manualAddLocation.value = null
   cancelWalkingPinDrop()
   dismissAll()
   await search.refreshLocations()

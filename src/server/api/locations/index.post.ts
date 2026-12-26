@@ -1,4 +1,16 @@
-import { LocationType, type BestTimeOfDay } from '@prisma/client'
+import {
+  type BoardingServiceType,
+  BoardingSetupType,
+  LocationType,
+  type BestTimeOfDay,
+} from '@prisma/client'
+import {
+  coarsenHomeBoardingCoordinates,
+  isBoardingServiceType,
+  isBoardingSetupType,
+  parseLocationInstagram,
+  sanitizeHttpUrl,
+} from '#shared/utils/boarding'
 
 const VALID_LOCATION_TYPES: readonly string[] = Object.values(LocationType)
 
@@ -52,6 +64,11 @@ export default defineEventHandler(async (event) => {
     largeDogsWelcome,
     hasTimeRestrictions,
     timeRestrictionsNote,
+    instagramHandle,
+    boardingSetupType,
+    boardingServiceType,
+    boardingCageFree,
+    boardingOvernightStaff,
   } = input
 
   // Validate required fields
@@ -136,9 +153,80 @@ export default defineEventHandler(async (event) => {
     normalizedDescription = trimmedDesc || null
   }
 
+  const websiteResult = sanitizeHttpUrl(website)
+  if (!websiteResult.ok) {
+    throw createError({
+      statusCode: 400,
+      message: 'Invalid website URL',
+    })
+  }
+
+  const instagramResult = parseLocationInstagram(instagramHandle)
+  if (!instagramResult.ok) {
+    throw createError({
+      statusCode: 400,
+      message: 'Invalid Instagram handle or URL',
+    })
+  }
+
+  const isBoarding = type === LocationType.DAYCARE_BOARDING
+
+  let validatedSetupType: BoardingSetupType | null = null
+  let validatedServiceType: BoardingServiceType | null = null
+  let validatedCageFree: boolean | null = null
+  let validatedOvernightStaff: boolean | null = null
+
+  if (isBoarding) {
+    if (boardingSetupType !== undefined && boardingSetupType !== null) {
+      if (!isBoardingSetupType(boardingSetupType)) {
+        throw createError({
+          statusCode: 400,
+          message: 'Invalid boarding setup type',
+        })
+      }
+      validatedSetupType = boardingSetupType as BoardingSetupType
+    }
+
+    if (boardingServiceType !== undefined && boardingServiceType !== null) {
+      if (!isBoardingServiceType(boardingServiceType)) {
+        throw createError({
+          statusCode: 400,
+          message: 'Invalid boarding service type',
+        })
+      }
+      validatedServiceType = boardingServiceType as BoardingServiceType
+    }
+
+    if (boardingCageFree !== undefined && boardingCageFree !== null) {
+      if (typeof boardingCageFree !== 'boolean') {
+        throw createError({
+          statusCode: 400,
+          message: 'boardingCageFree must be a boolean or null',
+        })
+      }
+      validatedCageFree = boardingCageFree
+    }
+
+    if (boardingOvernightStaff !== undefined && boardingOvernightStaff !== null) {
+      if (typeof boardingOvernightStaff !== 'boolean') {
+        throw createError({
+          statusCode: 400,
+          message: 'boardingOvernightStaff must be a boolean or null',
+        })
+      }
+      validatedOvernightStaff = boardingOvernightStaff
+    }
+  }
+
+  const isHomeBoarding = isBoarding && validatedSetupType === BoardingSetupType.HOME_BOARDING
+
+  // Home boarding listings never require or attach a Google Place ID and coarsen coordinates
   const isWalkingStretch = locationType === LocationType.WALKING_STRETCH
   const normalizedGooglePlaceId =
-    !isWalkingStretch && typeof googlePlaceId === 'string' && googlePlaceId.trim().length > 0
+    !isWalkingStretch &&
+    !isHomeBoarding &&
+    typeof googlePlaceId === 'string' &&
+    googlePlaceId.trim().length > 0
       ? googlePlaceId.trim()
       : undefined
 
@@ -158,6 +246,10 @@ export default defineEventHandler(async (event) => {
     shadedWellLit = walkingParsed.data.shadedWellLit ?? null
     bestTimeOfDay = (walkingParsed.data.bestTimeOfDay as BestTimeOfDay | null | undefined) ?? null
   }
+
+  const coords = isHomeBoarding
+    ? coarsenHomeBoardingCoordinates(parsedLat, parsedLng)
+    : { latitude: parsedLat, longitude: parsedLng }
 
   const dealbreakers = parseDealbreakerFields({
     coveredSeating,
@@ -197,15 +289,20 @@ export default defineEventHandler(async (event) => {
       type: locationType,
       description: normalizedDescription,
       address: trimmedAddress,
-      latitude: parsedLat,
-      longitude: parsedLng,
-      website: typeof website === 'string' ? website : null,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      website: websiteResult.value,
       phone: typeof phone === 'string' ? phone : null,
       hours: typeof hours === 'string' ? hours : null,
       leashRequired: typeof leashRequired === 'boolean' ? leashRequired : null,
       breedRestrictions: typeof breedRestrictions === 'string' ? breedRestrictions : null,
       offLeashArea: typeof offLeashArea === 'boolean' ? offLeashArea : null,
       amenities: amenities ? JSON.stringify(amenities) : null,
+      instagramHandle: instagramResult.value,
+      boardingSetupType: validatedSetupType,
+      boardingServiceType: validatedServiceType,
+      boardingCageFree: validatedCageFree,
+      boardingOvernightStaff: validatedOvernightStaff,
       sidewalkLowTraffic,
       shadedWellLit,
       bestTimeOfDay,

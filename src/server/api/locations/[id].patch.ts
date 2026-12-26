@@ -1,4 +1,5 @@
-import { LocationType } from '@prisma/client'
+import { BoardingSetupType, LocationType } from '@prisma/client'
+import { coarsenHomeBoardingCoordinates } from '#shared/utils/boarding'
 
 export default defineEventHandler(async (event) => {
   const dbUser = await requireDbUser(event)
@@ -51,6 +52,29 @@ export default defineEventHandler(async (event) => {
         updateData.shadedWellLit = null
         updateData.bestTimeOfDay = null
       }
+    }
+
+    if (effectiveType !== LocationType.DAYCARE_BOARDING) {
+      const hasBoardingUpdate =
+        'boardingSetupType' in updateData ||
+        'boardingServiceType' in updateData ||
+        'boardingCageFree' in updateData ||
+        'boardingOvernightStaff' in updateData
+
+      if (existing.type === LocationType.DAYCARE_BOARDING || hasBoardingUpdate) {
+        updateData.boardingSetupType = null
+        updateData.boardingServiceType = null
+        updateData.boardingCageFree = null
+        updateData.boardingOvernightStaff = null
+      }
+    } else if (
+      updateData.boardingSetupType === BoardingSetupType.HOME_BOARDING &&
+      typeof existing.latitude === 'number' &&
+      typeof existing.longitude === 'number'
+    ) {
+      const coords = coarsenHomeBoardingCoordinates(existing.latitude, existing.longitude)
+      updateData.latitude = coords.latitude
+      updateData.longitude = coords.longitude
     }
 
     return prisma.location.update({

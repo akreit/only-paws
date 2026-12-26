@@ -24,11 +24,20 @@
     <div class="space-y-3 p-5">
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0">
-          <div
-            class="mb-2 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold text-white"
-            :style="{ backgroundColor: LOCATION_TYPE_COLORS[location.type] }"
-          >
-            {{ LOCATION_TYPE_ICONS[location.type] }} {{ LOCATION_TYPE_LABELS[location.type] }}
+          <div class="mb-2 flex flex-wrap items-center gap-1.5">
+            <div
+              class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold text-white"
+              :style="{ backgroundColor: LOCATION_TYPE_COLORS[location.type] }"
+            >
+              {{ LOCATION_TYPE_ICONS[location.type] }} {{ LOCATION_TYPE_LABELS[location.type] }}
+            </div>
+            <span
+              v-if="boardingSetupBadge"
+              data-testid="boarding-setup-badge"
+              class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900"
+            >
+              {{ boardingSetupBadge }}
+            </span>
           </div>
           <h2
             :id="headingId"
@@ -64,13 +73,30 @@
         <span v-if="favoriteCount" class="text-gray-500">· ❤️ {{ favoriteCount }}</span>
       </div>
 
+      <ul
+        v-if="boardingPills.length > 0"
+        aria-label="Boarding details"
+        data-testid="boarding-fact-pills"
+        class="flex flex-wrap gap-1.5"
+      >
+        <li
+          v-for="pill in boardingPills"
+          :key="pill"
+          class="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-900 ring-1 ring-inset ring-orange-200"
+        >
+          {{ pill }}
+        </li>
+      </ul>
+
       <PlaceFreshnessBar
         :location="location"
         :is-signed-in="isSignedIn"
         @updated="emit('freshnessUpdated', $event)"
       />
 
-      <p class="text-sm text-gray-600">📍 {{ location.address }}</p>
+      <p class="text-sm text-gray-600">
+        📍 {{ isHomeBoarding ? `Approximate area: ${location.address}` : location.address }}
+      </p>
 
       <p v-if="location.description" class="line-clamp-4 text-sm text-gray-700">
         {{ location.description }}
@@ -104,22 +130,33 @@
         </li>
       </ul>
 
-      <div v-if="location.website || telHref" class="space-y-1 text-sm">
+      <div v-if="telHref || safeWebsiteHref || safeIgHref" class="space-y-1 text-sm">
         <div v-if="telHref && location.phone">
           📞
           <a :href="telHref" class="text-blue-600 hover:underline">
             {{ formatPhoneNumber(location.phone) }}
           </a>
         </div>
-        <div v-if="location.website">
+        <div v-if="safeWebsiteHref">
           🌐
           <a
-            :href="location.website"
+            :href="safeWebsiteHref"
             target="_blank"
             rel="noopener noreferrer"
             class="text-blue-600 hover:underline"
           >
             Website
+          </a>
+        </div>
+        <div v-if="safeIgHref">
+          📸
+          <a
+            :href="safeIgHref"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-blue-600 hover:underline"
+          >
+            @{{ location.instagramHandle }}
           </a>
         </div>
       </div>
@@ -132,6 +169,26 @@
           class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50"
         >
           📞 Call
+        </a>
+        <a
+          v-if="safeIgHref"
+          :href="safeIgHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="panel-cta-instagram"
+          class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+        >
+          Instagram
+        </a>
+        <a
+          v-else-if="safeWebsiteHref"
+          :href="safeWebsiteHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="panel-cta-website"
+          class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+        >
+          Website
         </a>
         <NuxtLink
           :to="`/locations/${location.id}`"
@@ -146,11 +203,17 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { FreshnessSummary, Location } from '~/types'
+import { BoardingSetupType, LocationType, type FreshnessSummary, type Location } from '~/types'
 import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS, LOCATION_TYPE_COLORS } from '~/utils/constants'
 import { formatPhoneNumber, formatRating } from '~/utils/formatters'
 import { parseAmenities } from '~/utils/helpers'
 import { locationFeatureLabels } from '~/utils/location-features'
+import {
+  boardingFactPills,
+  formatBoardingSetupBadge,
+  safeExternalUrl,
+  safeInstagramUrl,
+} from '#shared/utils/boarding'
 import Rating from '~/components/ui/Rating.vue'
 import PlaceFreshnessBar from '~/components/location/PlaceFreshnessBar.vue'
 
@@ -177,6 +240,16 @@ const reviewCount = computed(
 const favoriteCount = computed(() => props.location._count?.favorites ?? 0)
 const telHref = computed(() => sanitizeTelHref(props.location.phone))
 
+const isBoarding = computed(() => props.location.type === LocationType.DAYCARE_BOARDING)
+const isHomeBoarding = computed(
+  () => isBoarding.value && props.location.boardingSetupType === BoardingSetupType.HOME_BOARDING
+)
+const boardingSetupBadge = computed(() =>
+  isBoarding.value ? formatBoardingSetupBadge(props.location.boardingSetupType) : null
+)
+const boardingPills = computed(() => boardingFactPills(props.location))
+const safeWebsiteHref = computed(() => safeExternalUrl(props.location.website))
+const safeIgHref = computed(() => safeInstagramUrl(props.location.instagramHandle))
 const walkingChips = computed(() => walkingStretchChips(props.location))
 
 const features = computed(() => [

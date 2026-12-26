@@ -29,6 +29,7 @@ export const LOCATION_TYPE_COLORS: Record<LocationType, string> = {
   [LocationType.GROOMER]: '#14B8A6',
   [LocationType.VETERINARIAN]: '#F43F5E',
   [LocationType.WALKING_STRETCH]: '#16A34A',
+  [LocationType.DAYCARE_BOARDING]: '#EA580C',
   [LocationType.OTHER]: '#6B7280',
 }
 
@@ -44,6 +45,7 @@ export const LOCATION_TYPE_ICONS: Record<LocationType, string> = {
   [LocationType.GROOMER]: '✂️',
   [LocationType.VETERINARIAN]: '🏥',
   [LocationType.WALKING_STRETCH]: '🐾',
+  [LocationType.DAYCARE_BOARDING]: '🏡',
   [LocationType.OTHER]: '📍',
 }
 
@@ -59,5 +61,6 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, string> = {
   [LocationType.GROOMER]: 'Groomer',
   [LocationType.VETERINARIAN]: 'Veterinarian',
   [LocationType.WALKING_STRETCH]: 'Walking stretch',
+  [LocationType.DAYCARE_BOARDING]: 'Daycare & Boarding',
   [LocationType.OTHER]: 'Other',
 }

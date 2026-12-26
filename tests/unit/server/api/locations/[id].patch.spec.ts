@@ -116,6 +116,79 @@ describe('PATCH /api/locations/[id]', () => {
     })
     expect(result).toMatchObject({ id: 'loc-1', type: 'CAFE', averageRating: 4.5 })
   })
+
+  it('updates boarding facts and coarsens coordinates when switching to HOME_BOARDING', async () => {
+    mocks.readBody.mockResolvedValue({
+      boardingSetupType: 'HOME_BOARDING',
+      boardingServiceType: 'BOTH',
+      boardingCageFree: true,
+      boardingOvernightStaff: false,
+      instagramHandle: 'https://instagram.com/cozyboarder/',
+    })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'loc-b1',
+      type: 'DAYCARE_BOARDING',
+      latitude: 37.774929,
+      longitude: -122.419416,
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'loc-b1',
+      type: 'DAYCARE_BOARDING',
+      reviews: [],
+    })
+
+    await handler(createMockEvent())
+
+    const updateArgs = mocks.prisma.location.update.mock.calls[0][0]
+    expect(updateArgs.data).toMatchObject({
+      boardingSetupType: 'HOME_BOARDING',
+      boardingServiceType: 'BOTH',
+      boardingCageFree: true,
+      boardingOvernightStaff: false,
+      instagramHandle: 'cozyboarder',
+    })
+    expect(updateArgs.data.latitude).not.toBe(37.774929)
+    expect(updateArgs.data.longitude).not.toBe(-122.419416)
+  })
+
+  it('clears all boarding fields when changing type away from DAYCARE_BOARDING', async () => {
+    mocks.readBody.mockResolvedValue({ type: 'GROOMER' })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'loc-b2',
+      type: 'DAYCARE_BOARDING',
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'loc-b2',
+      type: 'GROOMER',
+      reviews: [],
+    })
+
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.location.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          type: 'GROOMER',
+          boardingSetupType: null,
+          boardingServiceType: null,
+          boardingCageFree: null,
+          boardingOvernightStaff: null,
+        },
+      })
+    )
+  })
+
+  it('rejects invalid boarding enum values and invalid Instagram handles on PATCH', async () => {
+    mocks.readBody.mockResolvedValue({ boardingSetupType: 'KENNEL' })
+    await expectStatus(400, 'Invalid boarding setup type')
+
+    mocks.readBody.mockResolvedValue({ boardingServiceType: 'HOURLY' })
+    await expectStatus(400, 'Invalid boarding service type')
+
+    mocks.readBody.mockResolvedValue({ instagramHandle: 'https://evil.com/user' })
+    await expectStatus(400, 'Invalid Instagram handle or URL')
+  })
+
   it('updates walking attributes on a WALKING_STRETCH location', async () => {
     mocks.readBody.mockResolvedValue({
       sidewalkLowTraffic: true,

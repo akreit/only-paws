@@ -1,4 +1,14 @@
-import { LocationType, type BestTimeOfDay } from '@prisma/client'
+import {
+  type BoardingServiceType,
+  type BoardingSetupType,
+  LocationType,
+  type BestTimeOfDay,
+} from '@prisma/client'
+import {
+  isBoardingServiceType,
+  isBoardingSetupType,
+  parseLocationInstagram,
+} from '#shared/utils/boarding'
 
 const LOCATION_TYPES: string[] = Object.values(LocationType)
 
@@ -11,6 +21,11 @@ const EDITABLE_FIELDS = [
   'offLeashArea',
   'breedRestrictions',
   'amenities',
+  'instagramHandle',
+  'boardingSetupType',
+  'boardingServiceType',
+  'boardingCageFree',
+  'boardingOvernightStaff',
   'sidewalkLowTraffic',
   'shadedWellLit',
   'bestTimeOfDay',
@@ -34,6 +49,13 @@ export interface LocationUpdateData extends DealbreakerUpdateData {
   breedRestrictions?: string | null
   /** JSON-encoded string array, as stored in the database */
   amenities?: string | null
+  instagramHandle?: string | null
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
+  latitude?: number
+  longitude?: number
   sidewalkLowTraffic?: boolean | null
   shadedWellLit?: boolean | null
   bestTimeOfDay?: BestTimeOfDay | null
@@ -101,13 +123,48 @@ export function parseLocationUpdate(body: unknown): LocationUpdateResult {
     data.type = input.type as LocationType
   }
 
-  for (const field of ['leashRequired', 'offLeashArea'] as const) {
+  for (const field of [
+    'leashRequired',
+    'offLeashArea',
+    'boardingCageFree',
+    'boardingOvernightStaff',
+  ] as const) {
     const value = input[field]
     if (value === undefined) continue
     if (value !== null && typeof value !== 'boolean') {
       return { error: `${field} must be a boolean or null` }
     }
     data[field] = value
+  }
+
+  if (input.boardingSetupType !== undefined) {
+    const value = input.boardingSetupType
+    if (value === null) {
+      data.boardingSetupType = null
+    } else if (isBoardingSetupType(value)) {
+      data.boardingSetupType = value as BoardingSetupType
+    } else {
+      return { error: 'Invalid boarding setup type' }
+    }
+  }
+
+  if (input.boardingServiceType !== undefined) {
+    const value = input.boardingServiceType
+    if (value === null) {
+      data.boardingServiceType = null
+    } else if (isBoardingServiceType(value)) {
+      data.boardingServiceType = value as BoardingServiceType
+    } else {
+      return { error: 'Invalid boarding service type' }
+    }
+  }
+
+  if (input.instagramHandle !== undefined) {
+    const parsed = parseLocationInstagram(input.instagramHandle)
+    if (!parsed.ok) {
+      return { error: 'Invalid Instagram handle or URL' }
+    }
+    data.instagramHandle = parsed.value
   }
 
   if (input.breedRestrictions !== undefined) {

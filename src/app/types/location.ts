@@ -15,6 +15,7 @@ export enum LocationType {
   GROOMER = 'GROOMER',
   VETERINARIAN = 'VETERINARIAN',
   WALKING_STRETCH = 'WALKING_STRETCH',
+  DAYCARE_BOARDING = 'DAYCARE_BOARDING',
   OTHER = 'OTHER',
 }
 
@@ -23,6 +24,17 @@ export enum BestTimeOfDay {
   DAYTIME = 'DAYTIME',
   EVENING = 'EVENING',
   ANYTIME = 'ANYTIME',
+}
+
+export enum BoardingSetupType {
+  FACILITY = 'FACILITY',
+  HOME_BOARDING = 'HOME_BOARDING',
+}
+
+export enum BoardingServiceType {
+  DAYCARE_ONLY = 'DAYCARE_ONLY',
+  OVERNIGHT_BOARDING = 'OVERNIGHT_BOARDING',
+  BOTH = 'BOTH',
 }
 
 export interface Location {
@@ -36,11 +48,16 @@ export interface Location {
   longitude: number
   website?: string
   phone?: string
+  instagramHandle?: string | null
   hours?: string
   leashRequired?: boolean
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
   sidewalkLowTraffic?: boolean | null
   shadedWellLit?: boolean | null
   bestTimeOfDay?: BestTimeOfDay | null
@@ -72,11 +89,16 @@ export interface CreateLocationInput {
   longitude: number
   website?: string
   phone?: string
+  instagramHandle?: string | null
   hours?: string
   leashRequired?: boolean
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string[]
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
   sidewalkLowTraffic?: boolean | null
   shadedWellLit?: boolean | null
   bestTimeOfDay?: BestTimeOfDay | null
@@ -108,6 +130,11 @@ export interface UpdateLocationInput {
   offLeashArea?: boolean | null
   breedRestrictions?: string | null
   amenities?: string[] | null
+  instagramHandle?: string | null
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
   sidewalkLowTraffic?: boolean | null
   shadedWellLit?: boolean | null
   bestTimeOfDay?: BestTimeOfDay | null

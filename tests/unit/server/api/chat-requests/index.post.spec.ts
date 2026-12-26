@@ -32,6 +32,10 @@ describe('POST /api/chat-requests', () => {
       .mockResolvedValueOnce(me)
       .mockResolvedValueOnce(recipient)
     mocks.prisma.chatRequest.findMany.mockResolvedValue([])
+    mocks.prisma.$queryRaw.mockResolvedValue([{ id: 'me' }])
+    mocks.prisma.$transaction.mockImplementation(async (fn: (tx: typeof mocks.prisma) => unknown) =>
+      fn(mocks.prisma)
+    )
     mocks.prisma.chatRequest.create.mockResolvedValue({
       id: 'cr_1',
       senderId: 'me',
@@ -103,6 +107,17 @@ describe('POST /api/chat-requests', () => {
       statusCode: 409,
       message: 'A chat request already exists between you and this person',
     })
+  })
+
+  it('locks the sender row inside a transaction before counting and creating', async () => {
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.$transaction).toHaveBeenCalledTimes(1)
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalled()
+    const sql = mocks.prisma.$queryRaw.mock.calls[0]?.[0]
+    const text = Array.isArray(sql) ? sql.join(' ') : String(sql)
+    expect(text).toContain('FOR UPDATE')
+    expect(mocks.prisma.chatRequest.create).toHaveBeenCalled()
   })
 
   it('returns 429 when the sender has reached the hourly chat request limit', async () => {

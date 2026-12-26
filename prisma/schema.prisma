@@ -206,6 +206,7 @@ model ChatRequest {
   @@unique([senderId, recipientId])
   @@index([recipientId, status])
   @@index([senderId, status])
+  @@index([senderId, createdAt])
 }
 
 enum ChatRequestStatus {

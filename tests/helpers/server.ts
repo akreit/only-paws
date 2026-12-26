@@ -58,6 +58,7 @@ export function setupServerMocks() {
       count: vi.fn(),
     },
     $queryRaw: vi.fn(),
+    $transaction: vi.fn(),
   }
 
   const useRuntimeConfig = vi.fn().mockReturnValue({ public: { cloudinaryCloudName: 'demo' } })

@@ -48,48 +48,51 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Person not found' })
   }
 
-  // DB-backed hourly limit so it holds across serverless instances
-  const windowStart = new Date(Date.now() - CHAT_REQUEST_WINDOW_MS)
-  const recent = await withDatabaseErrorHandling(() =>
-    prisma.chatRequest.findMany({
-      where: { senderId: me.id, createdAt: { gte: windowStart } },
-      select: { createdAt: true },
-      orderBy: { createdAt: 'asc' },
-      take: CHAT_REQUEST_HOURLY_LIMIT,
-    })
-  )
-  if (recent.length >= CHAT_REQUEST_HOURLY_LIMIT) {
-    const oldest = recent[0]!.createdAt
-    const retryAt = new Date(oldest.getTime() + CHAT_REQUEST_WINDOW_MS)
-    throwRateLimited(
-      event,
-      `Too many chat requests. Try again after ${retryAt.toISOString()}`,
-      retryAt
-    )
-  }
-
   const pairKey = chatRequestPairKey(me.id, recipient.id)
-  const existing = await withDatabaseErrorHandling(() =>
-    prisma.chatRequest.findUnique({ where: { pairKey } })
-  )
-
-  if (existing) {
-    throw createError({
-      statusCode: 409,
-      message: 'A chat request already exists between you and this person',
-    })
-  }
 
   let created
   try {
     created = await withDatabaseErrorHandling(() =>
-      prisma.chatRequest.create({
-        data: {
-          senderId: me.id,
-          recipientId: recipient.id,
-          pairKey,
-          message: parsedMessage.value,
-        },
+      prisma.$transaction(async (tx) => {
+        // Serialize this sender's requests so concurrent posts cannot both pass the hourly count
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${me.id} FOR UPDATE`
+
+        // DB-backed hourly limit so it holds across serverless instances
+        const windowStart = new Date(Date.now() - CHAT_REQUEST_WINDOW_MS)
+        const recent = await tx.chatRequest.findMany({
+          where: { senderId: me.id, createdAt: { gte: windowStart } },
+          select: { createdAt: true },
+          orderBy: { createdAt: 'asc' },
+          take: CHAT_REQUEST_HOURLY_LIMIT,
+        })
+        if (recent.length >= CHAT_REQUEST_HOURLY_LIMIT) {
+          const oldest = recent[0]
+          const retryAt = new Date(
+            (oldest?.createdAt ?? windowStart).getTime() + CHAT_REQUEST_WINDOW_MS
+          )
+          throwRateLimited(
+            event,
+            `Too many chat requests. Try again after ${retryAt.toISOString()}`,
+            retryAt
+          )
+        }
+
+        const existing = await tx.chatRequest.findUnique({ where: { pairKey } })
+        if (existing) {
+          throw createError({
+            statusCode: 409,
+            message: 'A chat request already exists between you and this person',
+          })
+        }
+
+        return tx.chatRequest.create({
+          data: {
+            senderId: me.id,
+            recipientId: recipient.id,
+            pairKey,
+            message: parsedMessage.value,
+          },
+        })
       })
     )
   } catch (error) {

@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
 
   const parsed = parsePeopleQuery(getQuery(event))
   if (!parsed.ok) throw createError({ statusCode: 400, message: parsed.error })
-  const { radius, page, pageSize, breed, lookingFor, hasDog } = parsed.value
+  const { radius, page, pageSize, area, breed, lookingFor, hasDog } = parsed.value
 
   // Reciprocity: only people who can be found may browse
   if (!me.discoverable) {
@@ -39,6 +39,12 @@ export default defineEventHandler(async (event) => {
     id: { not: me.id },
     approxLatitude: { gte: box.minLat, lte: box.maxLat },
     approxLongitude: { gte: box.minLng, lte: box.maxLng },
+  }
+  if (area) {
+    where.OR = [
+      { neighborhood: { contains: area, mode: 'insensitive' } },
+      { homeCity: { contains: area, mode: 'insensitive' } },
+    ]
   }
   if (breed) where.dogBreed = { contains: breed, mode: 'insensitive' }
   if (lookingFor.length > 0) where.lookingFor = { hasSome: lookingFor }

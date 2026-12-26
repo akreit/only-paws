@@ -14,13 +14,15 @@ model User {
   bio         String?
   avatarUrl   String?
   homeCity    String?
+  neighborhood String?
   hasDog      Boolean  @default(false)
   dogName     String?
   dogBreed    String?
   lookingFor  LookingFor[] @default([])
 
   // "Meet people": opt-in discoverability with a location rounded to ~1 km (never exact)
-  discoverable            Boolean   @default(false)
+  discoverable                  Boolean   @default(false)
+  discoverablePromptDismissedAt DateTime?
   approxLatitude          Float?
   approxLongitude         Float?
   approxLocationUpdatedAt DateTime?
@@ -43,8 +45,10 @@ model User {
   reviews   Review[]
   photos    Photo[]
   comments  Comment[]
-  favorites Favorite[]
-  gallery   UserPhoto[]
+  favorites            Favorite[]
+  gallery              UserPhoto[]
+  sentChatRequests     ChatRequest[] @relation("ChatRequestSender")
+  receivedChatRequests ChatRequest[] @relation("ChatRequestRecipient")
 
   @@index([discoverable, approxLatitude, approxLongitude])
 }
@@ -183,4 +187,30 @@ enum LocationType {
   GROOMER
   VETERINARIAN
   OTHER
+}
+
+model ChatRequest {
+  id          String            @id @default(cuid())
+  sender      User              @relation("ChatRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  senderId    String
+  recipient   User              @relation("ChatRequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  recipientId String
+  message     String?
+  status      ChatRequestStatus @default(PENDING)
+  // Canonical unordered pair: min(senderId, recipientId):max(...), so A→B and B→A collide
+  pairKey     String            @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([senderId, recipientId])
+  @@index([recipientId, status])
+  @@index([senderId, status])
+  @@index([senderId, createdAt])
+}
+
+enum ChatRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }

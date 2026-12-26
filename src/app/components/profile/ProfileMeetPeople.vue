@@ -22,7 +22,7 @@
         :disabled="savingPeople"
         @change="toggleDiscoverable($event.target as HTMLInputElement)"
       />
-      Let people nearby find me
+      Open to meeting other owners
     </label>
 
     <p class="mb-3 text-sm text-gray-700" data-testid="approx-status">

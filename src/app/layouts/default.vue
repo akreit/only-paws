@@ -6,6 +6,7 @@
     </main>
     <AppFooter />
     <Toast />
+    <DiscoverablePromptModal />
   </div>
 </template>
 

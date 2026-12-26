@@ -7,6 +7,7 @@ export const useUserStore = defineStore('user', () => {
   const favorites = ref<string[]>([])
   const favoriteLocationCache = ref<Location[]>([])
   const favoritesLoaded = ref(false)
+  const discoverablePromptOpen = ref(false)
   // Plain closure state (per Pinia instance, so nothing leaks across SSR requests).
   // `generation` bumps on reset() so responses started before it can be dropped.
   let generation = 0
@@ -14,6 +15,14 @@ export const useUserStore = defineStore('user', () => {
 
   function setUser(userData: User | null) {
     user.value = userData
+  }
+
+  function openDiscoverablePrompt() {
+    discoverablePromptOpen.value = true
+  }
+
+  function closeDiscoverablePrompt() {
+    discoverablePromptOpen.value = false
   }
 
   function setFavorites(locations: Location[]) {
@@ -62,6 +71,7 @@ export const useUserStore = defineStore('user', () => {
     favorites.value = []
     favoriteLocationCache.value = []
     favoritesLoaded.value = false
+    discoverablePromptOpen.value = false
   }
 
   function isFavorite(locationId: string): boolean {
@@ -73,7 +83,10 @@ export const useUserStore = defineStore('user', () => {
     favorites,
     favoriteLocationCache,
     favoritesLoaded,
+    discoverablePromptOpen,
     setUser,
+    openDiscoverablePrompt,
+    closeDiscoverablePrompt,
     loadFavorites,
     addFavorite,
     removeFavorite,

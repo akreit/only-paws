@@ -56,7 +56,17 @@ export function setupServerMocks() {
       update: vi.fn(),
       deleteMany: vi.fn(),
     },
+    chatRequest: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
+    },
     $queryRaw: vi.fn(),
+    $transaction: vi.fn(),
   }
 
   const useRuntimeConfig = vi.fn().mockReturnValue({ public: { cloudinaryCloudName: 'demo' } })

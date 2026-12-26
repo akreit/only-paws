@@ -15,12 +15,14 @@ describe('public user selects', () => {
     expect(Object.keys(PEOPLE_CARD_SELECT).sort()).toEqual([
       'avatarUrl',
       'bio',
+      'discoverable',
       'dogBreed',
       'dogName',
       'hasDog',
       'homeCity',
       'id',
       'lookingFor',
+      'neighborhood',
       'profilePhotoUrl',
       'username',
     ])

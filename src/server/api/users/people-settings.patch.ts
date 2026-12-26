@@ -15,10 +15,17 @@ export default defineEventHandler(async (event) => {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     throw createError({ statusCode: 400, message: 'Body must be an object' })
   }
-  const { discoverable, latitude, longitude } = body as Record<string, unknown>
+  const { discoverable, dismissDiscoverablePrompt, latitude, longitude } = body as Record<
+    string,
+    unknown
+  >
 
   if (discoverable !== undefined && typeof discoverable !== 'boolean') {
     throw createError({ statusCode: 400, message: 'discoverable must be a boolean' })
+  }
+
+  if (dismissDiscoverablePrompt !== undefined && typeof dismissDiscoverablePrompt !== 'boolean') {
+    throw createError({ statusCode: 400, message: 'dismissDiscoverablePrompt must be a boolean' })
   }
 
   const hasCoordinates = latitude !== undefined || longitude !== undefined
@@ -42,6 +49,7 @@ export default defineEventHandler(async (event) => {
 
   const data: {
     discoverable?: boolean
+    discoverablePromptDismissedAt?: Date
     approxLatitude?: number | null
     approxLongitude?: number | null
     approxLocationUpdatedAt?: Date
@@ -73,6 +81,10 @@ export default defineEventHandler(async (event) => {
     data.approxLocationUpdatedAt = new Date()
     data.approxJitterLat = jitter.lat
     data.approxJitterLng = jitter.lng
+  }
+
+  if (dismissDiscoverablePrompt === true || discoverable === true) {
+    data.discoverablePromptDismissedAt = me.discoverablePromptDismissedAt ?? new Date()
   }
 
   if (discoverable === false) {
@@ -131,6 +143,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     discoverable: updated.discoverable,
+    discoverablePromptDismissed: updated.discoverablePromptDismissedAt != null,
     hasApproxLocation: updated.approxLatitude != null && updated.approxLongitude != null,
     approxLocationUpdatedAt: updated.approxLocationUpdatedAt,
   }

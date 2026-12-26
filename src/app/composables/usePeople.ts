@@ -1,8 +1,12 @@
 import type {
+  ChatRequestAction,
+  ChatRequestItem,
+  ChatRequestsResponse,
   PeopleFilters,
   PeopleSearchResponse,
   PeopleSettings,
   PeopleSettingsInput,
+  PersonProfileResponse,
 } from '~/types'
 
 interface FetchError {
@@ -31,6 +35,7 @@ function isMissingLocation(error: unknown): boolean {
 function toQuery(filters: PeopleFilters) {
   const query: Record<string, string | number> = {}
   if (filters.radius) query.radius = filters.radius
+  if (filters.area?.trim()) query.area = filters.area.trim()
   if (filters.breed?.trim()) query.breed = filters.breed.trim()
   if (filters.lookingFor?.length) query.lookingFor = filters.lookingFor.join(',')
   if (filters.hasDog) query.hasDog = 'true'
@@ -98,6 +103,72 @@ export function usePeople() {
     }
   }
 
+  async function fetchPersonProfile(id: string): Promise<PersonProfileResponse | null> {
+    loading.value = true
+    error.value = null
+    try {
+      return await $fetch<PersonProfileResponse>(`/api/people/${encodeURIComponent(id)}`)
+    } catch (e) {
+      const { statusCode, data } = (e ?? {}) as FetchError
+      if (statusCode === 404) {
+        error.value = 'Person not found'
+      } else {
+        error.value = data?.message || 'Could not load profile. Please try again.'
+      }
+      return null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function fetchChatRequests(): Promise<ChatRequestsResponse> {
+    return await $fetch<ChatRequestsResponse>('/api/chat-requests')
+  }
+
+  async function sendChatRequest(recipientId: string, message?: string): Promise<ChatRequestItem> {
+    saving.value = true
+    try {
+      const created = await $fetch<ChatRequestItem>('/api/chat-requests', {
+        method: 'POST',
+        body: { recipientId, message },
+      })
+      notifications.success('Chat request sent!')
+      return created
+    } catch (e) {
+      const messageText = (e as FetchError).data?.message || 'Could not send chat request'
+      notifications.error(messageText)
+      throw e
+    } finally {
+      saving.value = false
+    }
+  }
+
+  async function respondToChatRequest(
+    id: string,
+    status: ChatRequestAction
+  ): Promise<ChatRequestItem> {
+    saving.value = true
+    try {
+      const updated = await $fetch<ChatRequestItem>(
+        `/api/chat-requests/${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          body: { status },
+        }
+      )
+      notifications.success(
+        status === 'ACCEPTED' ? 'Chat request accepted!' : 'Chat request declined'
+      )
+      return updated
+    } catch (e) {
+      const messageText = (e as FetchError).data?.message || 'Could not update chat request'
+      notifications.error(messageText)
+      throw e
+    } finally {
+      saving.value = false
+    }
+  }
+
   return {
     loading,
     saving,
@@ -107,5 +178,9 @@ export function usePeople() {
     cooldownMessage,
     searchPeople,
     updatePeopleSettings,
+    fetchPersonProfile,
+    fetchChatRequests,
+    sendChatRequest,
+    respondToChatRequest,
   }
 }

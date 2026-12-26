@@ -19,6 +19,7 @@ export interface User {
   bio?: string | null
   avatarUrl?: string
   homeCity?: string | null
+  neighborhood?: string | null
   hasDog?: boolean
   dogName?: string | null
   dogBreed?: string | null
@@ -29,6 +30,7 @@ export interface User {
   profilePhotoPublicId?: string | null
   /** Opted in to "Meet people"; coordinates are never sent to the client */
   discoverable?: boolean
+  discoverablePromptDismissed?: boolean
   hasApproxLocation?: boolean
   approxLocationUpdatedAt?: string | Date | null
   createdAt: Date
@@ -40,13 +42,25 @@ export type PublicUser = Pick<User, 'id' | 'username' | 'avatarUrl' | 'profilePh
 
 /** Profile fields shown on "Meet people" cards (discoverable users only). */
 export type PeopleCardUser = PublicUser &
-  Pick<User, 'bio' | 'homeCity' | 'hasDog' | 'dogName' | 'dogBreed' | 'lookingFor'>
+  Pick<
+    User,
+    | 'bio'
+    | 'homeCity'
+    | 'neighborhood'
+    | 'hasDog'
+    | 'dogName'
+    | 'dogBreed'
+    | 'lookingFor'
+    | 'discoverable'
+    | 'instagramHandle'
+  >
 
 export interface UpdateUserInput {
   username?: string
   bio?: string | null
   avatarUrl?: string
   homeCity?: string | null
+  neighborhood?: string | null
   hasDog?: boolean
   dogName?: string | null
   dogBreed?: string | null
@@ -57,6 +71,7 @@ export interface UpdateUserInput {
 export interface ProfileUpdateInput {
   bio?: string | null
   homeCity?: string | null
+  neighborhood?: string | null
   hasDog?: boolean
   dogName?: string | null
   dogBreed?: string | null

@@ -41,6 +41,32 @@
               {{ type.icon }} {{ type.label }}
             </button>
           </div>
+
+          <div
+            v-if="isSignedIn && selectedType === LocationType.DAYCARE_BOARDING"
+            class="mt-3 border-t border-gray-100 pt-3"
+          >
+            <button
+              type="button"
+              data-testid="add-home-boarding-btn"
+              class="inline-flex w-full items-center justify-center rounded-lg border border-orange-300 bg-orange-50 px-3 py-1.5 text-sm font-medium text-orange-900 transition-colors hover:bg-orange-100"
+              @click="handleAddHomeBoarding"
+            >
+              + Add Daycare or Home Boarding
+            </button>
+          </div>
+
+          <div v-if="isSignedIn" class="mt-3 border-t border-gray-100 pt-3">
+            <button
+              type="button"
+              data-testid="drop-walking-pin-btn"
+              class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-sm font-medium text-green-800 transition-colors hover:bg-green-100"
+              @click="startWalkingPinDrop"
+            >
+              <span>🐾</span>
+              <span>Drop pin for a walking stretch</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -60,8 +86,10 @@
         v-if="selectedSavedLocation"
         ref="locationPanel"
         :location="selectedSavedLocation"
+        :is-signed-in="Boolean(isSignedIn)"
         class="pointer-events-auto absolute inset-x-0 bottom-0 z-20 sm:static sm:min-h-0 sm:w-96 sm:max-w-full"
         @close="dismissAll"
+        @freshness-updated="handleFreshnessUpdated"
       />
     </div>
 
@@ -81,12 +109,46 @@
       <MapLocateButton :locating="locating" @locate="locateMe" />
     </div>
 
+    <!-- Pin-drop confirmation bar for walking stretches -->
+    <div
+      v-if="pinDropMode && draftPinPosition"
+      data-testid="walking-pin-bar"
+      class="absolute bottom-6 left-1/2 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 rounded-xl bg-white p-4 shadow-2xl"
+      role="region"
+      aria-label="Place walking stretch starting pin"
+    >
+      <p class="text-sm font-medium text-gray-900">
+        Drag the pin or tap the map to set the starting point
+      </p>
+      <p class="mt-0.5 text-xs text-gray-500">
+        {{ draftPinPosition.lat.toFixed(5) }}, {{ draftPinPosition.lng.toFixed(5) }}
+      </p>
+      <div class="mt-3 flex justify-end gap-2">
+        <button
+          type="button"
+          data-testid="cancel-walking-pin-btn"
+          class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          @click="cancelWalkingPinDrop"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          data-testid="confirm-walking-pin-btn"
+          class="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700"
+          @click="showWalkingModal = true"
+        >
+          Continue
+        </button>
+      </div>
+    </div>
+
     <!-- Marker Legend: hidden while the stored-place panel is open (it shares the left column /
          bottom edge) and on small screens while the preview card is open -->
     <div
       :class="[
         'absolute bottom-8 left-4 z-10 max-w-[calc(100%-2rem)]',
-        selectedSavedLocation ? 'hidden' : '',
+        selectedSavedLocation || pinDropMode ? 'hidden' : '',
         selectedPlace || placeDetailsLoading ? 'hidden sm:block' : '',
       ]"
     >
@@ -134,7 +196,13 @@
   <!-- Add Location Modal -->
   <Modal
     v-model="showAddModal"
-    :title="selectedPlace ? `Add ${selectedPlace.name}` : 'Add Location'"
+    :title="
+      selectedPlace
+        ? `Add ${selectedPlace.name}`
+        : manualAddLocation
+          ? 'Add Daycare or Home Boarding'
+          : 'Add Location'
+    "
     size="lg"
   >
     <AddLocationForm
@@ -144,12 +212,33 @@
       :show-basic-info-section="false"
       @submitted="handleLocationAdded"
     />
+    <AddLocationForm
+      v-else-if="manualAddLocation"
+      :initial-location="manualAddLocation"
+      :lock-basic-fields="false"
+      :show-basic-info-section="true"
+      @submitted="handleLocationAdded"
+    />
   </Modal>
+
+  <!-- Pin-drop Walking Stretch Modal -->
+  <WalkingStretchModal
+    v-if="draftPinPosition"
+    v-model="showWalkingModal"
+    :position="draftPinPosition"
+    @submitted="handleLocationAdded"
+  />
 </template>
 
 <script setup lang="ts">
-import { LocationType, type CreateLocationInput, type Location } from '~/types'
-import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS } from '~/utils/constants'
+import {
+  BoardingSetupType,
+  LocationType,
+  type CreateLocationInput,
+  type FreshnessSummary,
+  type Location,
+} from '~/types'
+import { DEFAULT_MAP_CENTER, LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS } from '~/utils/constants'
 import { useElementBounding, useMediaQuery } from '@vueuse/core'
 import { getMarkerIcon, toGoogleIcon } from '~/utils/map-markers'
 import { mapSheetInset } from '~/utils/map-layout'
@@ -165,14 +254,15 @@ import { useUserLocation } from '~/composables/useUserLocation'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
 import Modal from '~/components/ui/Modal.vue'
 import AddLocationForm from '~/components/location/AddLocationForm.vue'
+import WalkingStretchModal from '~/components/location/WalkingStretchModal.vue'
 import MapLocationPanel from '~/components/location/MapLocationPanel.vue'
 import MapPlacePreviewCard from '~/components/location/MapPlacePreviewCard.vue'
 
 const { isSignedIn } = useAuth()
 const route = useRoute()
 const router = useRouter()
-const { locations, loading, error: locationsError } = useLocations()
-const { loadGoogleMaps, initializeMap, createMarker, prefetchPlaces } = useMap()
+const { locations, loading, error: locationsError, applyLocationFreshness } = useLocations()
+const { loadGoogleMaps, initializeMap, createMarker, prefetchPlaces, mapStore } = useMap()
 const { centerOnUserOnce, resolveInitialCenter, trackInitialMap, locateMe, locating } =
   useUserLocation()
 
@@ -181,10 +271,15 @@ const locationPanel = ref<InstanceType<typeof MapLocationPanel>>()
 const locateControl = ref<HTMLElement>()
 const locateControlReady = ref(false)
 const showAddModal = ref(false)
+const manualAddLocation = ref<Partial<CreateLocationInput> | null>(null)
+const showWalkingModal = ref(false)
+const pinDropMode = ref(false)
+const draftPinPosition = ref<{ lat: number; lng: number } | null>(null)
 const selectedType = ref<LocationType | null>(null)
 
 let mapInstance: google.maps.Map | null = null
 const markers: google.maps.Marker[] = []
+let draftPinMarker: google.maps.Marker | null = null
 let mapClickListener: google.maps.MapsEventListener | null = null
 let mounted = false
 // Place opened from the URL before the map existed; focused once it does
@@ -276,6 +371,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mounted = false
+  clearDraftPinMarker()
   mapClickListener?.remove()
   // Take the control out of Google's array; Vue then removes the (moved) element itself
   const controls = mapInstance?.controls[google.maps.ControlPosition.RIGHT_BOTTOM]
@@ -315,6 +411,15 @@ function bindPlaceClickListener() {
 }
 
 function handleMapClick(event: google.maps.MapMouseEvent) {
+  if (pinDropMode.value) {
+    if (event.latLng) {
+      const nextPos = { lat: event.latLng.lat(), lng: event.latLng.lng() }
+      draftPinPosition.value = nextPos
+      draftPinMarker?.setPosition(nextPos)
+    }
+    return
+  }
+
   const placeClickEvent = event as google.maps.MapMouseEvent & {
     placeId?: string
     stop?: () => void
@@ -330,8 +435,47 @@ function handleMapClick(event: google.maps.MapMouseEvent) {
   void search.selectPlaceId(placeId, event.latLng)
 }
 
+function clearDraftPinMarker() {
+  draftPinMarker?.setMap(null)
+  draftPinMarker = null
+}
+
+function startWalkingPinDrop() {
+  dismissAll()
+  clearDraftPinMarker()
+
+  const mapCenter = mapInstance?.getCenter()
+  const initialPos = mapCenter
+    ? { lat: mapCenter.lat(), lng: mapCenter.lng() }
+    : (mapStore.center ?? DEFAULT_MAP_CENTER)
+
+  draftPinPosition.value = initialPos
+  pinDropMode.value = true
+
+  if (mapInstance) {
+    draftPinMarker = createMarker({
+      map: mapInstance,
+      position: initialPos,
+      title: 'Walking stretch starting point',
+      icon: toGoogleIcon(getMarkerIcon(LocationType.WALKING_STRETCH)),
+      draggable: true,
+      onDragEnd: (pos) => {
+        draftPinPosition.value = pos
+      },
+    })
+  }
+}
+
+function cancelWalkingPinDrop() {
+  clearDraftPinMarker()
+  pinDropMode.value = false
+  showWalkingModal.value = false
+  draftPinPosition.value = null
+}
+
 function updateMarkers() {
-  if (!mapInstance) return
+  const map = mapInstance
+  if (!map) return
 
   // Clear existing markers
   markers.forEach((marker) => marker.setMap(null))
@@ -340,7 +484,7 @@ function updateMarkers() {
   // Create new markers
   locations.value.forEach((location) => {
     const marker = createMarker({
-      map: mapInstance!,
+      map,
       position: { lat: location.latitude, lng: location.longitude },
       title: location.name,
       icon: toGoogleIcon(getMarkerIcon(location.type)),
@@ -362,6 +506,11 @@ function focusLocation(location: Location) {
 }
 
 /** Closes whatever is open (stored panel or Google preview) and removes `place` from the URL. */
+function handleFreshnessUpdated(freshness: FreshnessSummary) {
+  if (!selectedSavedLocation.value) return
+  applyLocationFreshness(selectedSavedLocation.value.id, freshness)
+}
+
 function dismissAll() {
   search.dismiss()
   placeQuery.clear()
@@ -379,6 +528,19 @@ async function handleAddSelectedPlace() {
     return
   }
 
+  manualAddLocation.value = null
+  showAddModal.value = true
+}
+
+function handleAddHomeBoarding() {
+  dismissAll()
+  const center = mapInstance?.getCenter()
+  manualAddLocation.value = {
+    type: LocationType.DAYCARE_BOARDING,
+    boardingSetupType: BoardingSetupType.HOME_BOARDING,
+    latitude: center ? center.lat() : DEFAULT_MAP_CENTER.lat,
+    longitude: center ? center.lng() : DEFAULT_MAP_CENTER.lng,
+  }
   showAddModal.value = true
 }
 
@@ -388,6 +550,8 @@ function handleOpenLocation(locationId: string) {
 
 async function handleLocationAdded(location: Location) {
   showAddModal.value = false
+  manualAddLocation.value = null
+  cancelWalkingPinDrop()
   dismissAll()
   await search.refreshLocations()
   await navigateTo(`/locations/${location.id}`)

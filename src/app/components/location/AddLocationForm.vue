@@ -41,8 +41,8 @@
       <!-- Address -->
       <Input
         v-model="form.address"
-        label="Address"
-        placeholder="123 Main St, City, State"
+        :label="isHomeBoarding ? 'Approximate area / neighborhood' : 'Address'"
+        :placeholder="isHomeBoarding ? 'e.g., Northside, Downtown' : '123 Main St, City, State'"
         required
         :error="errors.address"
         :hint="addressHint"
@@ -124,8 +124,22 @@
       />
     </div>
 
+    <!-- Boarding Details (only for Daycare & Boarding) -->
+    <div v-if="isBoarding" :class="showBasicInfoSection ? 'border-t pt-6' : ''">
+      <h3 class="mb-4 text-lg font-semibold text-gray-900">🏡 Daycare &amp; Boarding Details</h3>
+
+      <BoardingFields
+        v-model:setup-type="form.boardingSetupType"
+        v-model:service-type="form.boardingServiceType"
+        v-model:cage-free="form.boardingCageFree"
+        v-model:overnight-staff="form.boardingOvernightStaff"
+        v-model:instagram-handle="form.instagramHandle"
+        :instagram-error="errors.instagramHandle"
+      />
+    </div>
+
     <!-- Dog Features -->
-    <div :class="showBasicInfoSection ? 'border-t pt-6' : ''">
+    <div :class="showBasicInfoSection || isBoarding ? 'border-t pt-6' : ''">
       <h3 class="mb-4 text-lg font-semibold text-gray-900">🐕 Dog-Friendly Features</h3>
 
       <DogFeaturesFields
@@ -133,6 +147,10 @@
         v-model:off-leash-area="form.offLeashArea"
         v-model:breed-restrictions="form.breedRestrictions"
         v-model:amenities="form.amenities"
+        v-model:covered-seating="form.coveredSeating"
+        v-model:large-dogs-welcome="form.largeDogsWelcome"
+        v-model:has-time-restrictions="form.hasTimeRestrictions"
+        v-model:time-restrictions-note="form.timeRestrictionsNote"
       />
     </div>
 
@@ -231,14 +249,15 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import type { CreateLocationInput, Location, LocationType } from '~/types'
-import { LOCATION_TYPE_LABELS, MAX_PHOTO_SIZE_MB } from '~/utils/constants'
 import {
-  validateUrl,
-  validatePhone,
-  validateCoordinates,
-  validateRequiredString,
-} from '~/utils/validation'
+  BoardingSetupType,
+  LocationType,
+  type BoardingServiceType,
+  type CreateLocationInput,
+  type Location,
+} from '~/types'
+import { LOCATION_TYPE_LABELS, MAX_PHOTO_SIZE_MB } from '~/utils/constants'
+import { validatePhone, validateCoordinates, validateRequiredString } from '~/utils/validation'
 import { useLocations } from '~/composables/useLocations'
 import { useMap } from '~/composables/useMap'
 import { useReviews } from '~/composables/useReviews'
@@ -249,6 +268,8 @@ import Button from '~/components/ui/Button.vue'
 import Select from '~/components/ui/Select.vue'
 import Rating from '~/components/ui/Rating.vue'
 import DogFeaturesFields from '~/components/location/DogFeaturesFields.vue'
+import BoardingFields from '~/components/location/BoardingFields.vue'
+import { parseLocationInstagram, sanitizeHttpUrl } from '#shared/utils/boarding'
 
 interface Props {
   initialLocation?: Partial<CreateLocationInput>
@@ -288,10 +309,17 @@ const typeOptions = computed(() => {
   }))
 })
 
+const isBoarding = computed(() => form.value.type === LocationType.DAYCARE_BOARDING)
+const isHomeBoarding = computed(
+  () => isBoarding.value && form.value.boardingSetupType === BoardingSetupType.HOME_BOARDING
+)
+
 const addressHint = computed(() => {
-  return props.lockBasicFields
-    ? 'Imported from Google Maps'
-    : "Click 'Find Coordinates' after entering the address"
+  if (props.lockBasicFields) return 'Imported from Google Maps'
+  if (isHomeBoarding.value) {
+    return 'Enter a neighborhood or area name only — coordinates are automatically coarsened'
+  }
+  return "Click 'Find Coordinates' after entering the address"
 })
 
 const isFormValid = computed(() => {
@@ -334,11 +362,22 @@ function createInitialFormState() {
         : '',
     website: props.initialLocation.website || '',
     phone: props.initialLocation.phone || '',
+    instagramHandle: props.initialLocation.instagramHandle || '',
     hours: props.initialLocation.hours || '',
     leashRequired: props.initialLocation.leashRequired || false,
     breedRestrictions: props.initialLocation.breedRestrictions || '',
     offLeashArea: props.initialLocation.offLeashArea || false,
     amenities: props.initialLocation.amenities ? [...props.initialLocation.amenities] : [],
+    boardingSetupType: (props.initialLocation.boardingSetupType ??
+      null) as BoardingSetupType | null,
+    boardingServiceType: (props.initialLocation.boardingServiceType ??
+      null) as BoardingServiceType | null,
+    boardingCageFree: props.initialLocation.boardingCageFree ?? null,
+    boardingOvernightStaff: props.initialLocation.boardingOvernightStaff ?? null,
+    coveredSeating: props.initialLocation.coveredSeating ?? null,
+    largeDogsWelcome: props.initialLocation.largeDogsWelcome ?? null,
+    hasTimeRestrictions: props.initialLocation.hasTimeRestrictions ?? null,
+    timeRestrictionsNote: props.initialLocation.timeRestrictionsNote ?? '',
   }
 }
 
@@ -430,8 +469,21 @@ async function handleSubmit() {
     errors.value.longitude = 'Invalid coordinates'
   }
 
-  if (form.value.website && !validateUrl(form.value.website)) {
-    errors.value.website = 'Invalid URL'
+  if (form.value.website) {
+    const parsedUrl = sanitizeHttpUrl(form.value.website)
+    if (!parsedUrl.ok) {
+      errors.value.website = 'Invalid URL'
+    }
+  }
+
+  let normalizedInstagram: string | null = null
+  if (form.value.instagramHandle.trim()) {
+    const parsedIg = parseLocationInstagram(form.value.instagramHandle)
+    if (!parsedIg.ok) {
+      errors.value.instagramHandle = 'Enter a valid Instagram handle or instagram.com URL'
+    } else {
+      normalizedInstagram = parsedIg.value
+    }
   }
 
   if (form.value.phone && !validatePhone(form.value.phone)) {
@@ -449,7 +501,7 @@ async function handleSubmit() {
 
   // Prepare input
   const input: CreateLocationInput = {
-    googlePlaceId: props.initialLocation.googlePlaceId,
+    googlePlaceId: isHomeBoarding.value ? undefined : props.initialLocation.googlePlaceId,
     name: form.value.name,
     type: form.value.type as LocationType,
     address: form.value.address,
@@ -458,11 +510,33 @@ async function handleSubmit() {
     description: form.value.description || undefined,
     website: form.value.website || undefined,
     phone: form.value.phone || undefined,
+    instagramHandle: normalizedInstagram || undefined,
     hours: form.value.hours || undefined,
     leashRequired: form.value.leashRequired,
     breedRestrictions: form.value.breedRestrictions || undefined,
     offLeashArea: form.value.offLeashArea,
     amenities: form.value.amenities,
+    ...(isBoarding.value
+      ? {
+          boardingSetupType: form.value.boardingSetupType,
+          boardingServiceType: form.value.boardingServiceType,
+          boardingCageFree: form.value.boardingCageFree,
+          boardingOvernightStaff: form.value.boardingOvernightStaff,
+        }
+      : {}),
+    ...(form.value.coveredSeating !== null ? { coveredSeating: form.value.coveredSeating } : {}),
+    ...(form.value.largeDogsWelcome !== null
+      ? { largeDogsWelcome: form.value.largeDogsWelcome }
+      : {}),
+    ...(form.value.hasTimeRestrictions !== null
+      ? {
+          hasTimeRestrictions: form.value.hasTimeRestrictions,
+          timeRestrictionsNote:
+            form.value.hasTimeRestrictions === true
+              ? form.value.timeRestrictionsNote.trim() || null
+              : null,
+        }
+      : {}),
   }
 
   try {

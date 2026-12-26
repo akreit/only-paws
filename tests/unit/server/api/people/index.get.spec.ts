@@ -51,6 +51,22 @@ describe('GET /api/people', () => {
     mocks.prisma.user.updateMany.mockResolvedValue({ count: 1 })
   })
 
+  it('filters by area across neighborhood and homeCity (city-agnostic)', async () => {
+    await call({ area: 'Park Slope' })
+
+    expect(mocks.prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          discoverable: true,
+          OR: [
+            { neighborhood: { contains: 'Park Slope', mode: 'insensitive' } },
+            { homeCity: { contains: 'Park Slope', mode: 'insensitive' } },
+          ],
+        }),
+      })
+    )
+  })
+
   it('rejects unauthenticated requests', async () => {
     mocks.requireAuth.mockRejectedValue(new Error('Unauthorized'))
     await expect(call()).rejects.toThrow('Unauthorized')

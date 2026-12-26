@@ -28,6 +28,7 @@ const DISTANCE_BUCKETS_KM = [1, 2, 3, 5, 10, 15, 25] as const
 const DEFAULT_PAGE_SIZE = 20
 const MAX_PAGE_SIZE = 50
 const MAX_BREED_LENGTH = 50
+const MAX_AREA_LENGTH = 100
 
 function round(value: number, decimals: number): number {
   const factor = 10 ** decimals
@@ -73,6 +74,7 @@ export interface PeopleQuery {
   radius: number
   page: number
   pageSize: number
+  area: string
   breed: string
   lookingFor: (typeof LOOKING_FOR_VALUES)[number][]
   hasDog: boolean
@@ -105,6 +107,11 @@ export function parsePeopleQuery(
   const pageSize = parseInteger(single(query.pageSize), DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
   if (pageSize === null) return { ok: false, error: 'Invalid pageSize' }
 
+  const area = single(query.area)?.trim() ?? ''
+  if (area.length > MAX_AREA_LENGTH) {
+    return { ok: false, error: `Area must be at most ${MAX_AREA_LENGTH} characters` }
+  }
+
   const breed = single(query.breed)?.trim() ?? ''
   if (breed.length > MAX_BREED_LENGTH) {
     return { ok: false, error: `Breed must be at most ${MAX_BREED_LENGTH} characters` }
@@ -124,6 +131,7 @@ export function parsePeopleQuery(
       radius,
       page,
       pageSize,
+      area,
       breed,
       lookingFor: lookingFor as PeopleQuery['lookingFor'],
       hasDog: single(query.hasDog) === 'true',

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import MapLocationPanel from '~/components/location/MapLocationPanel.vue'
-import type { Location } from '~/types'
+import { BoardingServiceType, BoardingSetupType, LocationType, type Location } from '~/types'
 import { createMockLocation, createMockPhoto } from '../../fixtures/factories'
 
 let wrapper: VueWrapper | undefined
@@ -40,7 +40,8 @@ describe('MapLocationPanel', () => {
     expect(w.text()).toContain('Leash optional')
     expect(w.text()).toContain('No pit bulls')
     expect(w.text()).toContain('Water bowls')
-    expect(w.find('a[href="tel:+1 555-123-4567"]').exists()).toBe(true)
+    expect(w.find('a[href="tel:+15551234567"]').exists()).toBe(true)
+    expect(w.find('[data-testid="map-panel-call"]').attributes('href')).toBe('tel:+15551234567')
     expect(w.find('a[href="https://example.com"]').exists()).toBe(true)
 
     const img = w.find('img')
@@ -63,6 +64,7 @@ describe('MapLocationPanel', () => {
     expect(w.find('img').exists()).toBe(false)
     expect(w.find('ul[aria-label="Dog-friendly features"]').exists()).toBe(false)
     expect(w.find('a[href^="tel:"]').exists()).toBe(false)
+    expect(w.find('[data-testid="map-panel-call"]').exists()).toBe(false)
     expect(w.text()).toContain('(0 reviews)')
     expect(w.text()).not.toContain('Website')
   })
@@ -79,6 +81,7 @@ describe('MapLocationPanel', () => {
 
     expect(w.text()).toContain('4.5')
     expect(w.find('a[href="tel:5551234567"]').text()).toBe('(555) 123-4567')
+    expect(w.find('[data-testid="map-panel-call"]').attributes('href')).toBe('tel:5551234567')
   })
 
   it('emits close from the X button and the Escape key inside the panel', async () => {
@@ -140,5 +143,75 @@ describe('MapLocationPanel', () => {
     await w.vm.$nextTick()
 
     expect(document.activeElement).toBe(w.find('h2').element)
+  })
+
+  it('renders boarding setup badge, fact pills, and public contact CTAs for a Facility', () => {
+    const w = factory({
+      type: LocationType.DAYCARE_BOARDING,
+      boardingSetupType: BoardingSetupType.FACILITY,
+      boardingServiceType: BoardingServiceType.BOTH,
+      boardingCageFree: true,
+      boardingOvernightStaff: true,
+      phone: '+1 555-123-4567',
+      instagramHandle: 'pawsdaycare',
+      website: 'https://pawsdaycare.example.com',
+    })
+
+    expect(w.find('[data-testid="boarding-setup-badge"]').text()).toBe('Facility')
+    expect(w.find('[data-testid="boarding-fact-pills"]').text()).toContain('Daycare & Overnight')
+    expect(w.find('[data-testid="boarding-fact-pills"]').text()).toContain('Cage-free')
+    expect(w.find('[data-testid="boarding-fact-pills"]').text()).toContain(
+      'Overnight staff on site'
+    )
+    // One-tap Call from #62; sanitizeTelHref keeps digits and a leading +
+    expect(w.find('[data-testid="map-panel-call"]').attributes('href')).toBe('tel:+15551234567')
+    expect(w.find('[data-testid="panel-cta-instagram"]').attributes('href')).toBe(
+      'https://instagram.com/pawsdaycare'
+    )
+  })
+
+  it('renders Home boarding · Approximate area badge and Approximate area address prefix', () => {
+    const w = factory({
+      type: LocationType.DAYCARE_BOARDING,
+      address: 'Northside',
+      boardingSetupType: BoardingSetupType.HOME_BOARDING,
+      boardingServiceType: BoardingServiceType.OVERNIGHT_BOARDING,
+      website: 'javascript:alert(1)',
+      phone: 'javascript:alert(1)',
+    })
+
+    expect(w.find('[data-testid="boarding-setup-badge"]').text()).toBe(
+      'Home boarding · Approximate area'
+    )
+    expect(w.text()).toContain('Approximate area: Northside')
+    expect(w.find('[data-testid="map-panel-call"]').exists()).toBe(false)
+    expect(w.find('a[href^="tel:"]').exists()).toBe(false)
+    expect(w.find('[data-testid="panel-cta-website"]').exists()).toBe(false)
+  })
+
+  it('renders Walking stretch badge and walking chips when set', () => {
+    const w = factory({
+      type: 'WALKING_STRETCH' as Location['type'],
+      sidewalkLowTraffic: true,
+      shadedWellLit: false,
+      bestTimeOfDay: 'EARLY_MORNING' as Location['bestTimeOfDay'],
+    })
+
+    expect(w.text()).toContain('Walking stretch')
+    const list = w.find('ul[aria-label="Walking stretch attributes"]')
+    expect(list.exists()).toBe(true)
+    expect(list.text()).toContain('Sidewalk / low traffic: Yes')
+    expect(list.text()).toContain('Shaded / well-lit: No')
+    expect(list.text()).toContain('Best time: Early morning')
+  })
+
+  it('hides walking chips for non-WALKING_STRETCH locations', () => {
+    const w = factory({
+      type: 'PARK' as Location['type'],
+      sidewalkLowTraffic: true,
+      bestTimeOfDay: 'DAYTIME' as Location['bestTimeOfDay'],
+    })
+
+    expect(w.find('ul[aria-label="Walking stretch attributes"]').exists()).toBe(false)
   })
 })

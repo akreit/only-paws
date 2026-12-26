@@ -21,3 +21,12 @@ export async function requireAuth(event: H3Event): Promise<string> {
     })
   }
 }
+
+export function getOptionalAuth(event: H3Event): string | null {
+  try {
+    const auth = getAuth(event)
+    return auth?.userId ?? null
+  } catch {
+    return null
+  }
+}

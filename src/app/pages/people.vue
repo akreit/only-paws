@@ -22,12 +22,18 @@
       </p>
 
       <form class="mb-6 space-y-4 rounded-lg bg-white p-4 shadow-md" @submit.prevent="applyFilters">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Select
             id="people-radius"
             v-model="filters.radius"
             label="Distance"
             :options="radiusOptions"
+          />
+          <Input
+            id="people-area"
+            v-model="filters.area"
+            label="Area / neighborhood"
+            placeholder="e.g. Park Slope, Mitte"
           />
           <Input
             id="people-breed"
@@ -129,16 +135,27 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline justify-between gap-2">
-                  <h2 class="truncate text-lg font-semibold text-gray-900">
+                  <NuxtLink
+                    :to="`/people/${person.id}`"
+                    class="truncate text-lg font-semibold text-gray-900 hover:text-blue-600"
+                  >
                     {{ person.username || 'Anonymous' }}
-                  </h2>
+                  </NuxtLink>
                   <span class="shrink-0 text-sm text-gray-500">{{ person.distanceLabel }}</span>
                 </div>
-                <p v-if="person.hasDog" class="text-sm text-gray-600">
+                <div class="mt-1">
+                  <span
+                    class="inline-block rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700"
+                    data-testid="open-to-meeting-badge"
+                  >
+                    Open to meeting
+                  </span>
+                </div>
+                <p v-if="person.hasDog" class="mt-1 text-sm text-gray-600">
                   🐶 {{ person.dogName || 'Dog'
                   }}<span v-if="person.dogBreed"> · {{ person.dogBreed }}</span>
                 </p>
-                <p v-if="person.homeCity" class="text-sm text-gray-600">📍 {{ person.homeCity }}</p>
+                <p v-if="areaFor(person)" class="text-sm text-gray-600">📍 {{ areaFor(person) }}</p>
               </div>
             </div>
             <p
@@ -155,6 +172,15 @@
               >
                 {{ LOOKING_FOR_LABELS[tag] }}
               </span>
+            </div>
+            <div class="mt-3 flex justify-end">
+              <NuxtLink
+                :to="`/people/${person.id}`"
+                class="text-sm font-medium text-blue-600 hover:underline"
+                data-testid="view-person-link"
+              >
+                View profile
+              </NuxtLink>
             </div>
           </li>
         </ul>
@@ -181,12 +207,18 @@ const { isSignedIn, isLoaded } = useAuth()
 function avatarFor(person: PublicPerson) {
   return getAvatarUrl(person, 112)
 }
+
+function areaFor(person: PublicPerson) {
+  return [person.neighborhood, person.homeCity].filter(Boolean).join(', ')
+}
+
 const { loading, error, needsLocation, needsOptIn, searchPeople } = usePeople()
 
 const radiusOptions = PEOPLE_RADII_KM.map((km) => ({ value: km, label: `${km} km` }))
 
 const filters = reactive({
   radius: DEFAULT_PEOPLE_RADIUS_KM as number,
+  area: '',
   breed: '',
   lookingFor: [] as LookingFor[],
   hasDog: false,

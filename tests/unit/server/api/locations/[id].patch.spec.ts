@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { PUBLIC_USER_SELECT } from '#server/utils/public-user'
+import { CHECK_IN_SUMMARY_SELECT } from '#server/utils/location'
 import { setupServerMocks, createMockEvent } from '../../../../helpers/server'
 
 const mocks = setupServerMocks()
@@ -109,9 +110,151 @@ describe('PATCH /api/locations/[id]', () => {
           include: { author: { select: PUBLIC_USER_SELECT } },
           orderBy: { createdAt: 'desc' },
         },
+        checkIns: { select: CHECK_IN_SUMMARY_SELECT },
         _count: { select: { reviews: true, photos: true, favorites: true } },
       },
     })
     expect(result).toMatchObject({ id: 'loc-1', type: 'CAFE', averageRating: 4.5 })
+  })
+
+  it('updates boarding facts and coarsens coordinates when switching to HOME_BOARDING', async () => {
+    mocks.readBody.mockResolvedValue({
+      boardingSetupType: 'HOME_BOARDING',
+      boardingServiceType: 'BOTH',
+      boardingCageFree: true,
+      boardingOvernightStaff: false,
+      instagramHandle: 'https://instagram.com/cozyboarder/',
+    })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'loc-b1',
+      type: 'DAYCARE_BOARDING',
+      latitude: 37.774929,
+      longitude: -122.419416,
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'loc-b1',
+      type: 'DAYCARE_BOARDING',
+      reviews: [],
+    })
+
+    await handler(createMockEvent())
+
+    const updateArgs = mocks.prisma.location.update.mock.calls[0][0]
+    expect(updateArgs.data).toMatchObject({
+      boardingSetupType: 'HOME_BOARDING',
+      boardingServiceType: 'BOTH',
+      boardingCageFree: true,
+      boardingOvernightStaff: false,
+      instagramHandle: 'cozyboarder',
+    })
+    expect(updateArgs.data.latitude).not.toBe(37.774929)
+    expect(updateArgs.data.longitude).not.toBe(-122.419416)
+  })
+
+  it('clears all boarding fields when changing type away from DAYCARE_BOARDING', async () => {
+    mocks.readBody.mockResolvedValue({ type: 'GROOMER' })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'loc-b2',
+      type: 'DAYCARE_BOARDING',
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'loc-b2',
+      type: 'GROOMER',
+      reviews: [],
+    })
+
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.location.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          type: 'GROOMER',
+          boardingSetupType: null,
+          boardingServiceType: null,
+          boardingCageFree: null,
+          boardingOvernightStaff: null,
+        },
+      })
+    )
+  })
+
+  it('rejects invalid boarding enum values and invalid Instagram handles on PATCH', async () => {
+    mocks.readBody.mockResolvedValue({ boardingSetupType: 'KENNEL' })
+    await expectStatus(400, 'Invalid boarding setup type')
+
+    mocks.readBody.mockResolvedValue({ boardingServiceType: 'HOURLY' })
+    await expectStatus(400, 'Invalid boarding service type')
+
+    mocks.readBody.mockResolvedValue({ instagramHandle: 'https://evil.com/user' })
+    await expectStatus(400, 'Invalid Instagram handle or URL')
+  })
+
+  it('updates walking attributes on a WALKING_STRETCH location', async () => {
+    mocks.readBody.mockResolvedValue({
+      sidewalkLowTraffic: true,
+      shadedWellLit: null,
+      bestTimeOfDay: 'EVENING',
+    })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+      sidewalkLowTraffic: true,
+      shadedWellLit: null,
+      bestTimeOfDay: 'EVENING',
+      reviews: [],
+    })
+
+    const result = await handler(createMockEvent())
+
+    expect(mocks.prisma.location.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'loc-1' },
+        data: {
+          sidewalkLowTraffic: true,
+          shadedWellLit: null,
+          bestTimeOfDay: 'EVENING',
+        },
+      })
+    )
+    expect(result).toMatchObject({ id: 'walk-1', bestTimeOfDay: 'EVENING' })
+  })
+
+  it('clears walking attributes when switching away from WALKING_STRETCH or updating a non-walking place', async () => {
+    mocks.readBody.mockResolvedValue({
+      type: 'PARK',
+      sidewalkLowTraffic: true,
+    })
+    mocks.prisma.location.findUnique.mockResolvedValue({
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+    })
+    mocks.prisma.location.update.mockResolvedValue({
+      id: 'walk-1',
+      type: 'PARK',
+      reviews: [],
+    })
+
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.location.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          type: 'PARK',
+          sidewalkLowTraffic: null,
+          shadedWellLit: null,
+          bestTimeOfDay: null,
+        },
+      })
+    )
+  })
+
+  it('returns 400 for an invalid bestTimeOfDay', async () => {
+    mocks.readBody.mockResolvedValue({ bestTimeOfDay: 'NOON' })
+
+    await expectStatus(400, 'Invalid bestTimeOfDay')
   })
 })

@@ -1,7 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LocationType, type CreateLocationInput } from '~/types'
+import {
+  BoardingServiceType,
+  BoardingSetupType,
+  LocationType,
+  type CreateLocationInput,
+} from '~/types'
 import AddLocationForm from '~/components/location/AddLocationForm.vue'
 import { MAX_PHOTO_SIZE_MB } from '~/utils/constants'
 
@@ -343,5 +348,65 @@ describe('AddLocationForm', () => {
       'Location added, but some optional review or photo uploads could not be saved.'
     )
     expect(wrapper.emitted('submitted')).toEqual([[{ id: 'loc-456', name: 'Trail Cafe' }]])
+  })
+
+  it('shows boarding fields and home-boarding privacy reminder only for DAYCARE_BOARDING and submits boarding data without googlePlaceId', async () => {
+    createLocationMock.mockResolvedValue({ id: 'loc-hb-1', name: 'Cozy Home Paws' })
+
+    const wrapper = mount(AddLocationForm, {
+      props: {
+        initialLocation: {
+          name: 'Cozy Home Paws',
+          type: LocationType.DAYCARE_BOARDING,
+          address: 'Northside',
+          latitude: 37.7749,
+          longitude: -122.4194,
+          googlePlaceId: 'should-not-submit',
+        } satisfies Partial<CreateLocationInput>,
+      },
+    })
+
+    expect(wrapper.find('[data-testid="boarding-fields"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="home-boarding-privacy-reminder"]').exists()).toBe(false)
+
+    await wrapper.find('#boardingSetupType').setValue(BoardingSetupType.HOME_BOARDING)
+    expect(wrapper.find('[data-testid="home-boarding-privacy-reminder"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Approximate area / neighborhood')
+
+    await wrapper.find('#boardingServiceType').setValue(BoardingServiceType.BOTH)
+    await wrapper.find('#boardingCageFree').setValue('true')
+    await wrapper.find('#boardingOvernightStaff').setValue('true')
+    await wrapper.find('#boardingInstagramHandle').setValue('https://instagram.com/CozyHomePaws/')
+
+    await wrapper.find('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createLocationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        googlePlaceId: undefined,
+        type: LocationType.DAYCARE_BOARDING,
+        boardingSetupType: BoardingSetupType.HOME_BOARDING,
+        boardingServiceType: BoardingServiceType.BOTH,
+        boardingCageFree: true,
+        boardingOvernightStaff: true,
+        instagramHandle: 'cozyhomepaws',
+      })
+    )
+  })
+
+  it('hides boarding fields for non-boarding location types', () => {
+    const wrapper = mount(AddLocationForm, {
+      props: {
+        initialLocation: {
+          name: 'Sunny Park',
+          type: LocationType.PARK,
+          address: '100 Park Rd',
+          latitude: 40.71,
+          longitude: -74.0,
+        },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="boarding-fields"]').exists()).toBe(false)
   })
 })

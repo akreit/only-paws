@@ -119,4 +119,68 @@ describe('EditLocationModal', () => {
     await wrapper.setProps({ modelValue: true })
     expect(wrapper.find('select').element.value).toBe('PARK')
   })
+
+  it('shows boarding fields and privacy reminder when type is DAYCARE_BOARDING and submits changes', async () => {
+    updateLocation.mockResolvedValue({ ...location, type: 'DAYCARE_BOARDING' })
+    const wrapper = mountModal()
+
+    expect(wrapper.find('[data-testid="boarding-fields"]').exists()).toBe(false)
+
+    await wrapper.find('select').setValue('DAYCARE_BOARDING')
+    expect(wrapper.find('[data-testid="boarding-fields"]').exists()).toBe(true)
+
+    await wrapper.find('#boardingSetupType').setValue('HOME_BOARDING')
+    expect(wrapper.find('[data-testid="home-boarding-privacy-reminder"]').exists()).toBe(true)
+
+    await wrapper.find('#boardingServiceType').setValue('OVERNIGHT_BOARDING')
+    await wrapper.find('#boardingCageFree').setValue('true')
+    await wrapper.find('#boardingOvernightStaff').setValue('false')
+    await wrapper.find('#boardingInstagramHandle').setValue('@homepaws')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(updateLocation).toHaveBeenCalledWith('loc-1', {
+      type: 'DAYCARE_BOARDING',
+      boardingSetupType: 'HOME_BOARDING',
+      boardingServiceType: 'OVERNIGHT_BOARDING',
+      boardingCageFree: true,
+      boardingOvernightStaff: false,
+      instagramHandle: 'homepaws',
+    })
+  })
+
+  it('shows and submits walking attributes only for WALKING_STRETCH locations', async () => {
+    const walkLocation = {
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+      leashRequired: null,
+      offLeashArea: null,
+      breedRestrictions: null,
+      amenities: null,
+      sidewalkLowTraffic: null,
+      shadedWellLit: false,
+      bestTimeOfDay: 'EARLY_MORNING',
+    } as unknown as Location
+
+    updateLocation.mockResolvedValue({ ...walkLocation, sidewalkLowTraffic: true })
+    const wrapper = mount(EditLocationModal, {
+      props: { modelValue: true, location: walkLocation },
+      global: {
+        stubs: { Modal: ModalStub },
+        components: { Button, Select, DogFeaturesFields },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="sidewalk-yes"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="sidewalk-yes"]').trigger('click')
+    await wrapper.find('[data-testid="best-time-EVENING"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(updateLocation).toHaveBeenCalledWith('walk-1', {
+      sidewalkLowTraffic: true,
+      bestTimeOfDay: 'EVENING',
+    })
+  })
 })

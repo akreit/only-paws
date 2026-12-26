@@ -1,4 +1,4 @@
-import { LocationType } from '@prisma/client'
+import { LocationType, type BestTimeOfDay } from '@prisma/client'
 
 const LOCATION_TYPES: string[] = Object.values(LocationType)
 
@@ -11,6 +11,9 @@ const EDITABLE_FIELDS = [
   'offLeashArea',
   'breedRestrictions',
   'amenities',
+  'sidewalkLowTraffic',
+  'shadedWellLit',
+  'bestTimeOfDay',
   'coveredSeating',
   'largeDogsWelcome',
   'hasTimeRestrictions',
@@ -31,6 +34,9 @@ export interface LocationUpdateData extends DealbreakerUpdateData {
   breedRestrictions?: string | null
   /** JSON-encoded string array, as stored in the database */
   amenities?: string | null
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
 }
 
 export type LocationUpdateResult = { data: LocationUpdateData } | { error: string }
@@ -130,6 +136,19 @@ export function parseLocationUpdate(body: unknown): LocationUpdateResult {
     }
   }
 
+  const walkingParsed = parseWalkingStretchAttributes(input)
+  if ('error' in walkingParsed) {
+    return { error: walkingParsed.error }
+  }
+  if (walkingParsed.data.sidewalkLowTraffic !== undefined) {
+    data.sidewalkLowTraffic = walkingParsed.data.sidewalkLowTraffic
+  }
+  if (walkingParsed.data.shadedWellLit !== undefined) {
+    data.shadedWellLit = walkingParsed.data.shadedWellLit
+  }
+  if (walkingParsed.data.bestTimeOfDay !== undefined) {
+    data.bestTimeOfDay = walkingParsed.data.bestTimeOfDay as BestTimeOfDay | null
+  }
   const dealbreakers = parseDealbreakerFields(input)
   if ('error' in dealbreakers) {
     return dealbreakers

@@ -3,6 +3,7 @@ import { AMENITIES_OPTIONS } from '#shared/utils/amenities'
 import * as people from '#shared/utils/people'
 import * as chatRequests from '#shared/utils/chat-requests'
 import * as freshness from '#shared/utils/freshness'
+import * as walkingStretch from '#shared/utils/walking-stretch'
 import { PUBLIC_USER_SELECT } from '../src/server/utils/public-user'
 import { MAX_REVIEW_COMMENT_LENGTH, validateRating } from '#shared/utils/validation'
 import { instagramProfileUrl, parseInstagramHandle } from '#shared/utils/instagram'
@@ -20,6 +21,7 @@ vi.stubGlobal('validateRating', validateRating)
 for (const [name, value] of Object.entries(people)) vi.stubGlobal(name, value)
 for (const [name, value] of Object.entries(chatRequests)) vi.stubGlobal(name, value)
 for (const [name, value] of Object.entries(freshness)) vi.stubGlobal(name, value)
+for (const [name, value] of Object.entries(walkingStretch)) vi.stubGlobal(name, value)
 // Nitro auto-imports server utils; location.ts reads this at module load
 vi.stubGlobal('PUBLIC_USER_SELECT', PUBLIC_USER_SELECT)
 vi.stubGlobal('parseInstagramHandle', parseInstagramHandle)

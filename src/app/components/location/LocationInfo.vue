@@ -21,6 +21,21 @@
       </span>
     </div>
 
+    <!-- Walking stretch attributes -->
+    <ul
+      v-if="walkingChips.length > 0"
+      aria-label="Walking stretch attributes"
+      class="mb-4 flex flex-wrap gap-2"
+    >
+      <li
+        v-for="chip in walkingChips"
+        :key="chip.key"
+        class="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-800"
+      >
+        {{ chip.label }}
+      </li>
+    </ul>
+
     <!-- Description -->
     <p v-if="location.description" class="mb-6 text-gray-700">
       {{ location.description }}
@@ -115,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Location } from '~/types'
 import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS, LOCATION_TYPE_COLORS } from '~/utils/constants'
 import { formatPhoneNumber, formatRating, pluralize } from '~/utils/formatters'
@@ -124,5 +140,7 @@ interface Props {
   location: Location
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+const walkingChips = computed(() => walkingStretchChips(props.location))
 </script>

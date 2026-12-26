@@ -144,4 +144,29 @@ describe('MapLocationPanel', () => {
 
     expect(document.activeElement).toBe(w.find('h2').element)
   })
+  it('renders Walking stretch badge and walking chips when set', () => {
+    const w = factory({
+      type: 'WALKING_STRETCH' as Location['type'],
+      sidewalkLowTraffic: true,
+      shadedWellLit: false,
+      bestTimeOfDay: 'EARLY_MORNING' as Location['bestTimeOfDay'],
+    })
+
+    expect(w.text()).toContain('Walking stretch')
+    const list = w.find('ul[aria-label="Walking stretch attributes"]')
+    expect(list.exists()).toBe(true)
+    expect(list.text()).toContain('Sidewalk / low traffic: Yes')
+    expect(list.text()).toContain('Shaded / well-lit: No')
+    expect(list.text()).toContain('Best time: Early morning')
+  })
+
+  it('hides walking chips for non-WALKING_STRETCH locations', () => {
+    const w = factory({
+      type: 'PARK' as Location['type'],
+      sidewalkLowTraffic: true,
+      bestTimeOfDay: 'DAYTIME' as Location['bestTimeOfDay'],
+    })
+
+    expect(w.find('ul[aria-label="Walking stretch attributes"]').exists()).toBe(false)
+  })
 })

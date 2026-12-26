@@ -77,6 +77,20 @@
       </p>
 
       <ul
+        v-if="walkingChips.length > 0"
+        aria-label="Walking stretch attributes"
+        class="flex flex-wrap gap-2"
+      >
+        <li
+          v-for="chip in walkingChips"
+          :key="chip.key"
+          class="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800"
+        >
+          {{ chip.label }}
+        </li>
+      </ul>
+
+      <ul
         v-if="features.length > 0"
         aria-label="Dog-friendly features"
         class="flex flex-wrap gap-2"
@@ -162,6 +176,8 @@ const reviewCount = computed(
 )
 const favoriteCount = computed(() => props.location._count?.favorites ?? 0)
 const telHref = computed(() => sanitizeTelHref(props.location.phone))
+
+const walkingChips = computed(() => walkingStretchChips(props.location))
 
 const features = computed(() => [
   ...locationFeatureLabels(props.location).map(({ key, label, detail }) =>

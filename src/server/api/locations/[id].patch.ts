@@ -1,3 +1,5 @@
+import { LocationType } from '@prisma/client'
+
 export default defineEventHandler(async (event) => {
   const dbUser = await requireDbUser(event)
   const id = getRouterParam(event, 'id')
@@ -37,9 +39,23 @@ export default defineEventHandler(async (event) => {
       })
     }
 
+    const updateData = { ...parsed.data }
+    const effectiveType = updateData.type ?? existing.type
+    if (effectiveType !== LocationType.WALKING_STRETCH) {
+      const hasWalkingInput =
+        updateData.sidewalkLowTraffic !== undefined ||
+        updateData.shadedWellLit !== undefined ||
+        updateData.bestTimeOfDay !== undefined
+      if (hasWalkingInput || existing.type === LocationType.WALKING_STRETCH) {
+        updateData.sidewalkLowTraffic = null
+        updateData.shadedWellLit = null
+        updateData.bestTimeOfDay = null
+      }
+    }
+
     return prisma.location.update({
       where: { id },
-      data: parsed.data,
+      data: updateData,
       include: LOCATION_DETAIL_INCLUDE,
     })
   })

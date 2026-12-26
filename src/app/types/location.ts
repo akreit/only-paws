@@ -14,7 +14,15 @@ export enum LocationType {
   TRAINING_CENTER = 'TRAINING_CENTER',
   GROOMER = 'GROOMER',
   VETERINARIAN = 'VETERINARIAN',
+  WALKING_STRETCH = 'WALKING_STRETCH',
   OTHER = 'OTHER',
+}
+
+export enum BestTimeOfDay {
+  EARLY_MORNING = 'EARLY_MORNING',
+  DAYTIME = 'DAYTIME',
+  EVENING = 'EVENING',
+  ANYTIME = 'ANYTIME',
 }
 
 export interface Location {
@@ -33,6 +41,9 @@ export interface Location {
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
   coveredSeating?: boolean | null
   largeDogsWelcome?: boolean | null
   hasTimeRestrictions?: boolean | null
@@ -66,6 +77,9 @@ export interface CreateLocationInput {
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string[]
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
   coveredSeating?: boolean | null
   largeDogsWelcome?: boolean | null
   hasTimeRestrictions?: boolean | null
@@ -94,6 +108,9 @@ export interface UpdateLocationInput {
   offLeashArea?: boolean | null
   breedRestrictions?: string | null
   amenities?: string[] | null
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
   coveredSeating?: boolean | null
   largeDogsWelcome?: boolean | null
   hasTimeRestrictions?: boolean | null

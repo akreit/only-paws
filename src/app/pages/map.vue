@@ -41,6 +41,20 @@
               {{ type.icon }} {{ type.label }}
             </button>
           </div>
+
+          <div
+            v-if="isSignedIn && selectedType === LocationType.DAYCARE_BOARDING"
+            class="mt-3 border-t border-gray-100 pt-3"
+          >
+            <button
+              type="button"
+              data-testid="add-home-boarding-btn"
+              class="inline-flex w-full items-center justify-center rounded-lg border border-orange-300 bg-orange-50 px-3 py-1.5 text-sm font-medium text-orange-900 transition-colors hover:bg-orange-100"
+              @click="handleAddHomeBoarding"
+            >
+              + Add Daycare or Home Boarding
+            </button>
+          </div>
         </div>
       </div>
 
@@ -134,7 +148,13 @@
   <!-- Add Location Modal -->
   <Modal
     v-model="showAddModal"
-    :title="selectedPlace ? `Add ${selectedPlace.name}` : 'Add Location'"
+    :title="
+      selectedPlace
+        ? `Add ${selectedPlace.name}`
+        : manualAddLocation
+          ? 'Add Daycare or Home Boarding'
+          : 'Add Location'
+    "
     size="lg"
   >
     <AddLocationForm
@@ -144,12 +164,19 @@
       :show-basic-info-section="false"
       @submitted="handleLocationAdded"
     />
+    <AddLocationForm
+      v-else-if="manualAddLocation"
+      :initial-location="manualAddLocation"
+      :lock-basic-fields="false"
+      :show-basic-info-section="true"
+      @submitted="handleLocationAdded"
+    />
   </Modal>
 </template>
 
 <script setup lang="ts">
-import { LocationType, type CreateLocationInput, type Location } from '~/types'
-import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS } from '~/utils/constants'
+import { BoardingSetupType, LocationType, type CreateLocationInput, type Location } from '~/types'
+import { DEFAULT_MAP_CENTER, LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS } from '~/utils/constants'
 import { useElementBounding, useMediaQuery } from '@vueuse/core'
 import { getMarkerIcon, toGoogleIcon } from '~/utils/map-markers'
 import { mapSheetInset } from '~/utils/map-layout'
@@ -181,6 +208,7 @@ const locationPanel = ref<InstanceType<typeof MapLocationPanel>>()
 const locateControl = ref<HTMLElement>()
 const locateControlReady = ref(false)
 const showAddModal = ref(false)
+const manualAddLocation = ref<Partial<CreateLocationInput> | null>(null)
 const selectedType = ref<LocationType | null>(null)
 
 let mapInstance: google.maps.Map | null = null
@@ -379,6 +407,19 @@ async function handleAddSelectedPlace() {
     return
   }
 
+  manualAddLocation.value = null
+  showAddModal.value = true
+}
+
+function handleAddHomeBoarding() {
+  dismissAll()
+  const center = mapInstance?.getCenter()
+  manualAddLocation.value = {
+    type: LocationType.DAYCARE_BOARDING,
+    boardingSetupType: BoardingSetupType.HOME_BOARDING,
+    latitude: center ? center.lat() : DEFAULT_MAP_CENTER.lat,
+    longitude: center ? center.lng() : DEFAULT_MAP_CENTER.lng,
+  }
   showAddModal.value = true
 }
 
@@ -388,6 +429,7 @@ function handleOpenLocation(locationId: string) {
 
 async function handleLocationAdded(location: Location) {
   showAddModal.value = false
+  manualAddLocation.value = null
   dismissAll()
   await search.refreshLocations()
   await navigateTo(`/locations/${location.id}`)

@@ -54,7 +54,7 @@ describe('POST /api/locations', () => {
     const body = {
       googlePlaceId: 'google-place-123',
       name: 'Dog Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 Main St',
       latitude: '40.7128',
       longitude: '-74.006',
@@ -77,7 +77,7 @@ describe('POST /api/locations', () => {
         data: expect.objectContaining({
           googlePlaceId: 'google-place-123',
           name: 'Dog Park',
-          type: 'DOG_PARK',
+          type: 'PARK',
           address: '123 Main St',
           createdById: 'user-1',
         }),
@@ -92,7 +92,7 @@ describe('POST /api/locations', () => {
     mocks.prisma.location.findUnique.mockResolvedValue(null)
     mocks.readBody.mockResolvedValue({
       name: 'Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 St',
       latitude: '40.7128',
       longitude: '-74.006',
@@ -112,7 +112,7 @@ describe('POST /api/locations', () => {
     mocks.prisma.location.findUnique.mockResolvedValue(null)
     mocks.readBody.mockResolvedValue({
       name: 'Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 St',
       latitude: '0',
       longitude: '0',
@@ -132,7 +132,7 @@ describe('POST /api/locations', () => {
     mocks.prisma.location.findUnique.mockResolvedValue(null)
     mocks.readBody.mockResolvedValue({
       name: 'Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 St',
       latitude: '0',
       longitude: '0',
@@ -151,7 +151,7 @@ describe('POST /api/locations', () => {
     mocks.prisma.location.findUnique.mockResolvedValue(null)
     mocks.readBody.mockResolvedValue({
       name: 'Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 St',
       latitude: '0',
       longitude: '0',
@@ -170,7 +170,7 @@ describe('POST /api/locations', () => {
     mocks.readBody.mockResolvedValue({
       googlePlaceId: 'google-place-123',
       name: 'Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 St',
       latitude: '0',
       longitude: '0',
@@ -196,7 +196,7 @@ describe('POST /api/locations', () => {
     mocks.readBody.mockResolvedValue({
       googlePlaceId: '   ',
       name: 'Park',
-      type: 'DOG_PARK',
+      type: 'PARK',
       address: '123 St',
       latitude: '0',
       longitude: '0',
@@ -209,5 +209,152 @@ describe('POST /api/locations', () => {
 
     const createData = mocks.prisma.location.create.mock.calls[0][0].data
     expect(createData.googlePlaceId).toBeUndefined()
+  })
+
+  it('rejects an invalid location type with 400', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      name: 'Invalid',
+      type: 'NOT_A_TYPE',
+      address: '123 St',
+      latitude: 40.7,
+      longitude: -74.0,
+    })
+
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid location type')
+  })
+
+  it('creates a DAYCARE_BOARDING facility with boarding facts and normalized Instagram handle', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.prisma.location.findUnique.mockResolvedValue(null)
+    mocks.readBody.mockResolvedValue({
+      googlePlaceId: 'gp-boarding-1',
+      name: 'Happy Paws Boarding',
+      type: 'DAYCARE_BOARDING',
+      address: '456 Oak Ave',
+      latitude: 37.774929,
+      longitude: -122.419416,
+      website: 'https://happypaws.example.com',
+      instagramHandle: 'https://www.instagram.com/HappyPawsBoarding/',
+      boardingSetupType: 'FACILITY',
+      boardingServiceType: 'BOTH',
+      boardingCageFree: true,
+      boardingOvernightStaff: true,
+    })
+    mocks.prisma.location.create.mockResolvedValue({ id: 'loc-boarding-1' })
+
+    await handler(createMockEvent())
+
+    const createData = mocks.prisma.location.create.mock.calls[0][0].data
+    expect(createData.googlePlaceId).toBe('gp-boarding-1')
+    expect(createData.latitude).toBe(37.774929)
+    expect(createData.longitude).toBe(-122.419416)
+    expect(createData.instagramHandle).toBe('happypawsboarding')
+    expect(createData.boardingSetupType).toBe('FACILITY')
+    expect(createData.boardingServiceType).toBe('BOTH')
+    expect(createData.boardingCageFree).toBe(true)
+    expect(createData.boardingOvernightStaff).toBe(true)
+  })
+
+  it('creates a HOME_BOARDING listing without googlePlaceId and coarsens coordinates server-side', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      googlePlaceId: 'should-be-dropped',
+      name: 'Cozy Home Boarding',
+      type: 'DAYCARE_BOARDING',
+      address: 'Northside',
+      latitude: 37.774929,
+      longitude: -122.419416,
+      instagramHandle: '@cozyhomepaws',
+      boardingSetupType: 'HOME_BOARDING',
+      boardingServiceType: 'OVERNIGHT_BOARDING',
+      boardingCageFree: true,
+      boardingOvernightStaff: false,
+    })
+    mocks.prisma.location.create.mockResolvedValue({ id: 'loc-home-1' })
+
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.location.findUnique).not.toHaveBeenCalled()
+    const createData = mocks.prisma.location.create.mock.calls[0][0].data
+    expect(createData.googlePlaceId).toBeUndefined()
+    expect(createData.latitude).not.toBe(37.774929)
+    expect(createData.longitude).not.toBe(-122.419416)
+    expect(Math.abs(createData.latitude - 37.774929)).toBeLessThanOrEqual(0.01)
+    expect(createData.instagramHandle).toBe('cozyhomepaws')
+    expect(createData.boardingSetupType).toBe('HOME_BOARDING')
+  })
+
+  it('strips boarding fields when type is not DAYCARE_BOARDING', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      name: 'Corner Cafe',
+      type: 'CAFE',
+      address: '789 Main St',
+      latitude: 40.7128,
+      longitude: -74.006,
+      boardingSetupType: 'FACILITY',
+      boardingServiceType: 'BOTH',
+      boardingCageFree: true,
+      boardingOvernightStaff: true,
+    })
+    mocks.prisma.location.create.mockResolvedValue({ id: 'loc-cafe-1' })
+
+    await handler(createMockEvent())
+
+    const createData = mocks.prisma.location.create.mock.calls[0][0].data
+    expect(createData.boardingSetupType).toBeNull()
+    expect(createData.boardingServiceType).toBeNull()
+    expect(createData.boardingCageFree).toBeNull()
+    expect(createData.boardingOvernightStaff).toBeNull()
+  })
+
+  it('rejects invalid boarding enums and unsafe URLs', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+
+    mocks.readBody.mockResolvedValue({
+      name: 'Bad Setup',
+      type: 'DAYCARE_BOARDING',
+      address: '123 St',
+      latitude: 40.7,
+      longitude: -74.0,
+      boardingSetupType: 'INVALID',
+    })
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid boarding setup type')
+
+    mocks.readBody.mockResolvedValue({
+      name: 'Bad Service',
+      type: 'DAYCARE_BOARDING',
+      address: '123 St',
+      latitude: 40.7,
+      longitude: -74.0,
+      boardingServiceType: 'WEEKLY',
+    })
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid boarding service type')
+
+    mocks.readBody.mockResolvedValue({
+      name: 'Bad Website',
+      type: 'DAYCARE_BOARDING',
+      address: '123 St',
+      latitude: 40.7,
+      longitude: -74.0,
+      website: 'javascript:alert(1)',
+    })
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid website URL')
+
+    mocks.readBody.mockResolvedValue({
+      name: 'Bad Instagram',
+      type: 'DAYCARE_BOARDING',
+      address: '123 St',
+      latitude: 40.7,
+      longitude: -74.0,
+      instagramHandle: 'https://evil.example/paws',
+    })
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid Instagram handle or URL')
   })
 })

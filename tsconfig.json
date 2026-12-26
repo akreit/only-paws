@@ -13,7 +13,8 @@
       "@/*": ["./src/app/*"],
       "~~/*": ["./*"],
       "@@/*": ["./*"],
-      "#server/*": ["./src/server/*"]
+      "#server/*": ["./src/server/*"],
+      "#shared/*": ["./shared/*"]
     }
   },
   "include": ["src/**/*", "tests/**/*", ".nuxt/**/*"],

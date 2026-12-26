@@ -58,9 +58,15 @@ model Location {
   address     String
   latitude    Float
   longitude   Float
-  website     String?
-  phone       String?
-  hours       String?
+  website         String?
+  phone           String?
+  instagramHandle String?
+  hours           String?
+
+  boardingSetupType      BoardingSetupType?
+  boardingServiceType    BoardingServiceType?
+  boardingCageFree       Boolean?
+  boardingOvernightStaff Boolean?
 
   leashRequired     Boolean?
   breedRestrictions String?
@@ -182,5 +188,17 @@ enum LocationType {
   TRAINING_CENTER
   GROOMER
   VETERINARIAN
+  DAYCARE_BOARDING
   OTHER
+}
+
+enum BoardingSetupType {
+  FACILITY
+  HOME_BOARDING
+}
+
+enum BoardingServiceType {
+  DAYCARE_ONLY
+  OVERNIGHT_BOARDING
+  BOTH
 }

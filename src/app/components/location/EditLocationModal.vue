@@ -3,6 +3,18 @@
     <form id="edit-location-form" class="space-y-6" @submit.prevent="handleSubmit">
       <Select v-model="form.type" label="Type" :options="typeOptions" required />
 
+      <div v-if="isBoarding" class="border-t pt-6">
+        <h3 class="mb-4 text-lg font-semibold text-gray-900">🏡 Daycare &amp; Boarding Details</h3>
+        <BoardingFields
+          v-model:setup-type="form.boardingSetupType"
+          v-model:service-type="form.boardingServiceType"
+          v-model:cage-free="form.boardingCageFree"
+          v-model:overnight-staff="form.boardingOvernightStaff"
+          v-model:instagram-handle="form.instagramHandle"
+          :instagram-error="instagramError"
+        />
+      </div>
+
       <div class="border-t pt-6">
         <h3 class="mb-4 text-lg font-semibold text-gray-900">🐕 Dog-Friendly Features</h3>
         <DogFeaturesFields
@@ -24,7 +36,15 @@
 </template>
 
 <script setup lang="ts">
-import type { Location, LocationType, UpdateLocationInput } from '~/types'
+import {
+  LocationType,
+  type BoardingServiceType,
+  type BoardingSetupType,
+  type Location,
+  type UpdateLocationInput,
+} from '~/types'
+import BoardingFields from '~/components/location/BoardingFields.vue'
+import { parseLocationInstagram } from '#shared/utils/boarding'
 
 interface Props {
   modelValue: boolean
@@ -39,7 +59,10 @@ const emit = defineEmits<{
 const { updateLocation } = useLocations()
 
 const saving = ref(false)
+const instagramError = ref('')
 const form = ref(createFormState())
+
+const isBoarding = computed(() => form.value.type === LocationType.DAYCARE_BOARDING)
 
 const typeOptions = computed(() =>
   Object.entries(LOCATION_TYPE_LABELS).map(([value, label]) => ({ value, label }))
@@ -49,7 +72,10 @@ const typeOptions = computed(() =>
 watch(
   () => props.modelValue,
   (open) => {
-    if (open) form.value = createFormState()
+    if (open) {
+      form.value = createFormState()
+      instagramError.value = ''
+    }
   }
 )
 
@@ -60,6 +86,11 @@ function createFormState() {
     offLeashArea: props.location.offLeashArea ?? false,
     breedRestrictions: props.location.breedRestrictions ?? '',
     amenities: parseAmenities(props.location.amenities),
+    instagramHandle: props.location.instagramHandle ?? '',
+    boardingSetupType: (props.location.boardingSetupType ?? null) as BoardingSetupType | null,
+    boardingServiceType: (props.location.boardingServiceType ?? null) as BoardingServiceType | null,
+    boardingCageFree: props.location.boardingCageFree ?? null,
+    boardingOvernightStaff: props.location.boardingOvernightStaff ?? null,
   }
 }
 
@@ -68,7 +99,8 @@ function close() {
 }
 
 // Only send what changed, so untouched "unknown" (null) features are not overwritten with false
-function buildChanges(): UpdateLocationInput {
+function buildChanges(): UpdateLocationInput | null {
+  instagramError.value = ''
   const initial = createFormState()
   const changes: UpdateLocationInput = {}
 
@@ -89,11 +121,35 @@ function buildChanges(): UpdateLocationInput {
     changes.amenities = form.value.amenities
   }
 
+  if (form.value.type === LocationType.DAYCARE_BOARDING) {
+    if (form.value.boardingSetupType !== initial.boardingSetupType) {
+      changes.boardingSetupType = form.value.boardingSetupType
+    }
+    if (form.value.boardingServiceType !== initial.boardingServiceType) {
+      changes.boardingServiceType = form.value.boardingServiceType
+    }
+    if (form.value.boardingCageFree !== initial.boardingCageFree) {
+      changes.boardingCageFree = form.value.boardingCageFree
+    }
+    if (form.value.boardingOvernightStaff !== initial.boardingOvernightStaff) {
+      changes.boardingOvernightStaff = form.value.boardingOvernightStaff
+    }
+    if (form.value.instagramHandle.trim() !== initial.instagramHandle.trim()) {
+      const parsed = parseLocationInstagram(form.value.instagramHandle)
+      if (!parsed.ok) {
+        instagramError.value = 'Enter a valid Instagram handle or instagram.com URL'
+        return null
+      }
+      changes.instagramHandle = parsed.value
+    }
+  }
+
   return changes
 }
 
 async function handleSubmit() {
   const changes = buildChanges()
+  if (!changes) return
 
   if (Object.keys(changes).length === 0) {
     close()

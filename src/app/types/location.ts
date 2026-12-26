@@ -12,7 +12,19 @@ export enum LocationType {
   TRAINING_CENTER = 'TRAINING_CENTER',
   GROOMER = 'GROOMER',
   VETERINARIAN = 'VETERINARIAN',
+  DAYCARE_BOARDING = 'DAYCARE_BOARDING',
   OTHER = 'OTHER',
+}
+
+export enum BoardingSetupType {
+  FACILITY = 'FACILITY',
+  HOME_BOARDING = 'HOME_BOARDING',
+}
+
+export enum BoardingServiceType {
+  DAYCARE_ONLY = 'DAYCARE_ONLY',
+  OVERNIGHT_BOARDING = 'OVERNIGHT_BOARDING',
+  BOTH = 'BOTH',
 }
 
 export interface Location {
@@ -26,11 +38,16 @@ export interface Location {
   longitude: number
   website?: string
   phone?: string
+  instagramHandle?: string | null
   hours?: string
   leashRequired?: boolean
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
   createdById: string
   createdAt: Date
   updatedAt: Date
@@ -54,11 +71,16 @@ export interface CreateLocationInput {
   longitude: number
   website?: string
   phone?: string
+  instagramHandle?: string | null
   hours?: string
   leashRequired?: boolean
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string[]
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
 }
 
 export interface GooglePlaceDetails {
@@ -83,6 +105,11 @@ export interface UpdateLocationInput {
   offLeashArea?: boolean | null
   breedRestrictions?: string | null
   amenities?: string[] | null
+  instagramHandle?: string | null
+  boardingSetupType?: BoardingSetupType | null
+  boardingServiceType?: BoardingServiceType | null
+  boardingCageFree?: boolean | null
+  boardingOvernightStaff?: boolean | null
 }
 
 export interface LocationFilters {

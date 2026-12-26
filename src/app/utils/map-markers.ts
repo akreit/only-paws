@@ -44,6 +44,8 @@ const MARKER_GLYPHS: Record<LocationType, string> = {
   [LocationType.GROOMER]:
     '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M7.5 15.5 17 3h3L9.5 16zM16.5 15.5 7 3H4l10.5 13z"/>',
   [LocationType.VETERINARIAN]: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  [LocationType.DAYCARE_BOARDING]:
+    '<path d="M12 3 3 11h2.5v9h13v-9H21L12 3zm-2.5 17v-5a2.5 2.5 0 0 1 5 0v5h-5z"/>',
   [LocationType.OTHER]: PAW,
 }
 

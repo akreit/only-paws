@@ -149,4 +149,38 @@ describe('EditLocationModal', () => {
       instagramHandle: 'homepaws',
     })
   })
+
+  it('shows and submits walking attributes only for WALKING_STRETCH locations', async () => {
+    const walkLocation = {
+      id: 'walk-1',
+      type: 'WALKING_STRETCH',
+      leashRequired: null,
+      offLeashArea: null,
+      breedRestrictions: null,
+      amenities: null,
+      sidewalkLowTraffic: null,
+      shadedWellLit: false,
+      bestTimeOfDay: 'EARLY_MORNING',
+    } as unknown as Location
+
+    updateLocation.mockResolvedValue({ ...walkLocation, sidewalkLowTraffic: true })
+    const wrapper = mount(EditLocationModal, {
+      props: { modelValue: true, location: walkLocation },
+      global: {
+        stubs: { Modal: ModalStub },
+        components: { Button, Select, DogFeaturesFields },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="sidewalk-yes"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="sidewalk-yes"]').trigger('click')
+    await wrapper.find('[data-testid="best-time-EVENING"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(updateLocation).toHaveBeenCalledWith('walk-1', {
+      sidewalkLowTraffic: true,
+      bestTimeOfDay: 'EVENING',
+    })
+  })
 })

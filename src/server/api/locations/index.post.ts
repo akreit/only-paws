@@ -1,4 +1,9 @@
-import { type BoardingServiceType, BoardingSetupType, LocationType } from '@prisma/client'
+import {
+  type BoardingServiceType,
+  BoardingSetupType,
+  LocationType,
+  type BestTimeOfDay,
+} from '@prisma/client'
 import {
   coarsenHomeBoardingCoordinates,
   isBoardingServiceType,
@@ -7,7 +12,7 @@ import {
   sanitizeHttpUrl,
 } from '#shared/utils/boarding'
 
-const LOCATION_TYPES: string[] = Object.values(LocationType)
+const VALID_LOCATION_TYPES: readonly string[] = Object.values(LocationType)
 
 export default defineEventHandler(async (event) => {
   const dbUser = await requireDbUser(event)
@@ -32,6 +37,14 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw createError({
+      statusCode: 400,
+      message: 'Missing required fields',
+    })
+  }
+
+  const input = body as Record<string, unknown>
   const {
     googlePlaceId,
     name,
@@ -42,21 +55,21 @@ export default defineEventHandler(async (event) => {
     longitude,
     website,
     phone,
-    instagramHandle,
     hours,
     leashRequired,
     breedRestrictions,
     offLeashArea,
     amenities,
-    boardingSetupType,
-    boardingServiceType,
-    boardingCageFree,
-    boardingOvernightStaff,
     coveredSeating,
     largeDogsWelcome,
     hasTimeRestrictions,
     timeRestrictionsNote,
-  } = body
+    instagramHandle,
+    boardingSetupType,
+    boardingServiceType,
+    boardingCageFree,
+    boardingOvernightStaff,
+  } = input
 
   // Validate required fields
   if (!name || !type || !address || latitude === undefined || longitude === undefined) {
@@ -66,15 +79,48 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (typeof type !== 'string' || !LOCATION_TYPES.includes(type)) {
+  if (typeof name !== 'string' || typeof address !== 'string' || typeof type !== 'string') {
+    throw createError({
+      statusCode: 400,
+      message: 'Invalid required field types',
+    })
+  }
+
+  const trimmedName = name.trim()
+  const trimmedAddress = address.trim()
+
+  if (!trimmedName || !trimmedAddress) {
+    throw createError({
+      statusCode: 400,
+      message: 'Missing required fields',
+    })
+  }
+
+  if (trimmedName.length > MAX_LOCATION_NAME_LENGTH) {
+    throw createError({
+      statusCode: 400,
+      message: `Name must be at most ${MAX_LOCATION_NAME_LENGTH} characters`,
+    })
+  }
+
+  if (trimmedAddress.length > MAX_LOCATION_ADDRESS_LENGTH) {
+    throw createError({
+      statusCode: 400,
+      message: `Address must be at most ${MAX_LOCATION_ADDRESS_LENGTH} characters`,
+    })
+  }
+
+  if (!VALID_LOCATION_TYPES.includes(type)) {
     throw createError({
       statusCode: 400,
       message: 'Invalid location type',
     })
   }
 
-  const parsedLat = typeof latitude === 'number' ? latitude : parseFloat(latitude)
-  const parsedLng = typeof longitude === 'number' ? longitude : parseFloat(longitude)
+  const locationType = type as LocationType
+  const parsedLat = typeof latitude === 'number' ? latitude : parseFloat(String(latitude))
+  const parsedLng = typeof longitude === 'number' ? longitude : parseFloat(String(longitude))
+
   if (
     !Number.isFinite(parsedLat) ||
     !Number.isFinite(parsedLng) ||
@@ -87,6 +133,24 @@ export default defineEventHandler(async (event) => {
       statusCode: 400,
       message: 'Invalid coordinates',
     })
+  }
+
+  let normalizedDescription: string | null | undefined = undefined
+  if (description !== undefined && description !== null) {
+    if (typeof description !== 'string') {
+      throw createError({
+        statusCode: 400,
+        message: 'Description must be a string',
+      })
+    }
+    const trimmedDesc = description.trim()
+    if (trimmedDesc.length > MAX_LOCATION_DESCRIPTION_LENGTH) {
+      throw createError({
+        statusCode: 400,
+        message: `Description must be at most ${MAX_LOCATION_DESCRIPTION_LENGTH} characters`,
+      })
+    }
+    normalizedDescription = trimmedDesc || null
   }
 
   const websiteResult = sanitizeHttpUrl(website)
@@ -157,10 +221,31 @@ export default defineEventHandler(async (event) => {
   const isHomeBoarding = isBoarding && validatedSetupType === BoardingSetupType.HOME_BOARDING
 
   // Home boarding listings never require or attach a Google Place ID and coarsen coordinates
+  const isWalkingStretch = locationType === LocationType.WALKING_STRETCH
   const normalizedGooglePlaceId =
-    !isHomeBoarding && typeof googlePlaceId === 'string' && googlePlaceId.trim().length > 0
+    !isWalkingStretch &&
+    !isHomeBoarding &&
+    typeof googlePlaceId === 'string' &&
+    googlePlaceId.trim().length > 0
       ? googlePlaceId.trim()
       : undefined
+
+  let sidewalkLowTraffic: boolean | null = null
+  let shadedWellLit: boolean | null = null
+  let bestTimeOfDay: BestTimeOfDay | null = null
+
+  if (isWalkingStretch) {
+    const walkingParsed = parseWalkingStretchAttributes(input)
+    if ('error' in walkingParsed) {
+      throw createError({
+        statusCode: 400,
+        message: walkingParsed.error,
+      })
+    }
+    sidewalkLowTraffic = walkingParsed.data.sidewalkLowTraffic ?? null
+    shadedWellLit = walkingParsed.data.shadedWellLit ?? null
+    bestTimeOfDay = (walkingParsed.data.bestTimeOfDay as BestTimeOfDay | null | undefined) ?? null
+  }
 
   const coords = isHomeBoarding
     ? coarsenHomeBoardingCoordinates(parsedLat, parsedLng)
@@ -200,24 +285,27 @@ export default defineEventHandler(async (event) => {
   const location = await prisma.location.create({
     data: {
       googlePlaceId: normalizedGooglePlaceId,
-      name,
-      type: type as LocationType,
-      description,
-      address,
+      name: trimmedName,
+      type: locationType,
+      description: normalizedDescription,
+      address: trimmedAddress,
       latitude: coords.latitude,
       longitude: coords.longitude,
       website: websiteResult.value,
-      phone,
-      instagramHandle: instagramResult.value,
-      hours,
-      leashRequired,
-      breedRestrictions,
-      offLeashArea,
+      phone: typeof phone === 'string' ? phone : null,
+      hours: typeof hours === 'string' ? hours : null,
+      leashRequired: typeof leashRequired === 'boolean' ? leashRequired : null,
+      breedRestrictions: typeof breedRestrictions === 'string' ? breedRestrictions : null,
+      offLeashArea: typeof offLeashArea === 'boolean' ? offLeashArea : null,
       amenities: amenities ? JSON.stringify(amenities) : null,
+      instagramHandle: instagramResult.value,
       boardingSetupType: validatedSetupType,
       boardingServiceType: validatedServiceType,
       boardingCageFree: validatedCageFree,
       boardingOvernightStaff: validatedOvernightStaff,
+      sidewalkLowTraffic,
+      shadedWellLit,
+      bestTimeOfDay,
       ...dealbreakers.data,
       createdById: dbUser.id,
     },

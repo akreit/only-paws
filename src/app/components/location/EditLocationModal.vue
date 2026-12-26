@@ -15,6 +15,15 @@
         />
       </div>
 
+      <div v-if="form.type === LocationType.WALKING_STRETCH" class="border-t pt-6">
+        <h3 class="mb-4 text-lg font-semibold text-gray-900">🐾 Walking Stretch Details</h3>
+        <WalkingStretchFields
+          v-model:sidewalk-low-traffic="form.sidewalkLowTraffic"
+          v-model:shaded-well-lit="form.shadedWellLit"
+          v-model:best-time-of-day="form.bestTimeOfDay"
+        />
+      </div>
+
       <div class="border-t pt-6">
         <h3 class="mb-4 text-lg font-semibold text-gray-900">🐕 Dog-Friendly Features</h3>
         <DogFeaturesFields
@@ -42,6 +51,7 @@
 <script setup lang="ts">
 import {
   LocationType,
+  type BestTimeOfDay,
   type BoardingServiceType,
   type BoardingSetupType,
   type Location,
@@ -49,6 +59,7 @@ import {
 } from '~/types'
 import BoardingFields from '~/components/location/BoardingFields.vue'
 import { parseLocationInstagram } from '#shared/utils/boarding'
+import WalkingStretchFields from '~/components/location/WalkingStretchFields.vue'
 
 interface Props {
   modelValue: boolean
@@ -95,6 +106,9 @@ function createFormState() {
     boardingServiceType: (props.location.boardingServiceType ?? null) as BoardingServiceType | null,
     boardingCageFree: props.location.boardingCageFree ?? null,
     boardingOvernightStaff: props.location.boardingOvernightStaff ?? null,
+    sidewalkLowTraffic: props.location.sidewalkLowTraffic ?? null,
+    shadedWellLit: props.location.shadedWellLit ?? null,
+    bestTimeOfDay: (props.location.bestTimeOfDay ?? null) as BestTimeOfDay | null,
     coveredSeating: props.location.coveredSeating ?? null,
     largeDogsWelcome: props.location.largeDogsWelcome ?? null,
     hasTimeRestrictions: props.location.hasTimeRestrictions ?? null,
@@ -165,6 +179,18 @@ function buildChanges(): UpdateLocationInput | null {
         return null
       }
       changes.instagramHandle = parsed.value
+    }
+  }
+
+  if (form.value.type === LocationType.WALKING_STRETCH) {
+    if (form.value.sidewalkLowTraffic !== initial.sidewalkLowTraffic) {
+      changes.sidewalkLowTraffic = form.value.sidewalkLowTraffic
+    }
+    if (form.value.shadedWellLit !== initial.shadedWellLit) {
+      changes.shadedWellLit = form.value.shadedWellLit
+    }
+    if (form.value.bestTimeOfDay !== initial.bestTimeOfDay) {
+      changes.bestTimeOfDay = form.value.bestTimeOfDay
     }
   }
 

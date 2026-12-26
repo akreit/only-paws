@@ -44,6 +44,21 @@
       </span>
     </div>
 
+    <!-- Walking stretch attributes -->
+    <ul
+      v-if="walkingChips.length > 0"
+      aria-label="Walking stretch attributes"
+      class="mb-4 flex flex-wrap gap-2"
+    >
+      <li
+        v-for="chip in walkingChips"
+        :key="chip.key"
+        class="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-800"
+      >
+        {{ chip.label }}
+      </li>
+    </ul>
+
     <!-- Description -->
     <p v-if="location.description" class="mb-6 text-gray-700">
       {{ location.description }}
@@ -195,4 +210,5 @@ const boardingPills = computed(() => boardingFactPills(props.location))
 const safePhoneHref = computed(() => safeTelHref(props.location.phone))
 const safeWebsiteHref = computed(() => safeExternalUrl(props.location.website))
 const safeIgHref = computed(() => safeInstagramUrl(props.location.instagramHandle))
+const walkingChips = computed(() => walkingStretchChips(props.location))
 </script>

@@ -357,4 +357,98 @@ describe('POST /api/locations', () => {
     })
     await expect(handler(createMockEvent())).rejects.toThrow('Invalid Instagram handle or URL')
   })
+
+  it('creates a WALKING_STRETCH without googlePlaceId and persists walking attributes', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      name: '  Quiet shaded loop  ',
+      type: 'WALKING_STRETCH',
+      address: '  Elm St & River Path  ',
+      latitude: 48.8566,
+      longitude: 2.3522,
+      description: '  Calm residential lane with benches  ',
+      sidewalkLowTraffic: true,
+      shadedWellLit: false,
+      bestTimeOfDay: 'EARLY_MORNING',
+    })
+    const created = { id: 'walk-1', type: 'WALKING_STRETCH' }
+    mocks.prisma.location.create.mockResolvedValue(created)
+
+    const result = await handler(createMockEvent())
+
+    expect(mocks.prisma.location.findUnique).not.toHaveBeenCalled()
+    expect(mocks.prisma.location.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          googlePlaceId: undefined,
+          name: 'Quiet shaded loop',
+          type: 'WALKING_STRETCH',
+          address: 'Elm St & River Path',
+          description: 'Calm residential lane with benches',
+          latitude: 48.8566,
+          longitude: 2.3522,
+          sidewalkLowTraffic: true,
+          shadedWellLit: false,
+          bestTimeOfDay: 'EARLY_MORNING',
+          createdById: 'user-1',
+        }),
+      })
+    )
+    expect(result).toEqual({ ...created, averageRating: 0 })
+  })
+
+  it('rejects invalid bestTimeOfDay on WALKING_STRETCH', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      name: 'Quiet loop',
+      type: 'WALKING_STRETCH',
+      address: 'Elm St',
+      latitude: 48.8566,
+      longitude: 2.3522,
+      bestTimeOfDay: 'MIDNIGHT',
+    })
+
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid bestTimeOfDay')
+    expect(mocks.prisma.location.create).not.toHaveBeenCalled()
+  })
+
+  it('strips walking attributes when creating a non-WALKING_STRETCH location', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      name: 'Corner Cafe',
+      type: 'CAFE',
+      address: '10 Main St',
+      latitude: 40.7128,
+      longitude: -74.006,
+      sidewalkLowTraffic: true,
+      shadedWellLit: true,
+      bestTimeOfDay: 'MORNING_INVALID',
+    })
+    mocks.prisma.location.create.mockResolvedValue({ id: 'cafe-1' })
+
+    await handler(createMockEvent())
+
+    const createData = mocks.prisma.location.create.mock.calls[0][0].data
+    expect(createData.sidewalkLowTraffic).toBeNull()
+    expect(createData.shadedWellLit).toBeNull()
+    expect(createData.bestTimeOfDay).toBeNull()
+  })
+
+  it('rejects out-of-range coordinates', async () => {
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
+    mocks.readBody.mockResolvedValue({
+      name: 'Bad pin',
+      type: 'WALKING_STRETCH',
+      address: 'Somewhere',
+      latitude: 95,
+      longitude: 0,
+    })
+
+    await expect(handler(createMockEvent())).rejects.toThrow('Invalid coordinates')
+    expect(mocks.prisma.location.create).not.toHaveBeenCalled()
+  })
 })

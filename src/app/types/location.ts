@@ -14,8 +14,16 @@ export enum LocationType {
   TRAINING_CENTER = 'TRAINING_CENTER',
   GROOMER = 'GROOMER',
   VETERINARIAN = 'VETERINARIAN',
+  WALKING_STRETCH = 'WALKING_STRETCH',
   DAYCARE_BOARDING = 'DAYCARE_BOARDING',
   OTHER = 'OTHER',
+}
+
+export enum BestTimeOfDay {
+  EARLY_MORNING = 'EARLY_MORNING',
+  DAYTIME = 'DAYTIME',
+  EVENING = 'EVENING',
+  ANYTIME = 'ANYTIME',
 }
 
 export enum BoardingSetupType {
@@ -50,6 +58,9 @@ export interface Location {
   boardingServiceType?: BoardingServiceType | null
   boardingCageFree?: boolean | null
   boardingOvernightStaff?: boolean | null
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
   coveredSeating?: boolean | null
   largeDogsWelcome?: boolean | null
   hasTimeRestrictions?: boolean | null
@@ -88,6 +99,9 @@ export interface CreateLocationInput {
   boardingServiceType?: BoardingServiceType | null
   boardingCageFree?: boolean | null
   boardingOvernightStaff?: boolean | null
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
   coveredSeating?: boolean | null
   largeDogsWelcome?: boolean | null
   hasTimeRestrictions?: boolean | null
@@ -121,6 +135,9 @@ export interface UpdateLocationInput {
   boardingServiceType?: BoardingServiceType | null
   boardingCageFree?: boolean | null
   boardingOvernightStaff?: boolean | null
+  sidewalkLowTraffic?: boolean | null
+  shadedWellLit?: boolean | null
+  bestTimeOfDay?: BestTimeOfDay | null
   coveredSeating?: boolean | null
   largeDogsWelcome?: boolean | null
   hasTimeRestrictions?: boolean | null

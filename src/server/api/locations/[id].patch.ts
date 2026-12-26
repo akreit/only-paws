@@ -42,6 +42,17 @@ export default defineEventHandler(async (event) => {
 
     const updateData = { ...parsed.data }
     const effectiveType = updateData.type ?? existing.type
+    if (effectiveType !== LocationType.WALKING_STRETCH) {
+      const hasWalkingInput =
+        updateData.sidewalkLowTraffic !== undefined ||
+        updateData.shadedWellLit !== undefined ||
+        updateData.bestTimeOfDay !== undefined
+      if (hasWalkingInput || existing.type === LocationType.WALKING_STRETCH) {
+        updateData.sidewalkLowTraffic = null
+        updateData.shadedWellLit = null
+        updateData.bestTimeOfDay = null
+      }
+    }
 
     if (effectiveType !== LocationType.DAYCARE_BOARDING) {
       const hasBoardingUpdate =

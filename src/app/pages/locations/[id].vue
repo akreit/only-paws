@@ -21,9 +21,14 @@
     </div>
     <div v-else-if="location" class="space-y-6">
       <!-- Header with Favorite -->
-      <div class="flex items-start justify-between">
-        <div>
+      <div class="flex items-start justify-between gap-4">
+        <div class="space-y-3">
           <h1 class="text-3xl font-bold text-gray-900">{{ location.name }}</h1>
+          <PlaceFreshnessBar
+            :location="location"
+            :is-signed-in="Boolean(isSignedIn)"
+            @updated="handleFreshnessUpdated"
+          />
         </div>
         <button
           class="inline-flex items-center text-gray-600 transition-colors hover:text-gray-900"
@@ -116,6 +121,8 @@
 
 <script setup lang="ts">
 import DogFeatures from '~/components/location/DogFeatures.vue'
+import PlaceFreshnessBar from '~/components/location/PlaceFreshnessBar.vue'
+import type { FreshnessSummary } from '~/types'
 import EditLocationModal from '~/components/location/EditLocationModal.vue'
 import FavoriteButton from '~/components/location/FavoriteButton.vue'
 import ReviewForm from '~/components/location/ReviewForm.vue'
@@ -126,7 +133,7 @@ import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
 
 const route = useRoute()
 const { isSignedIn } = useAuth()
-const { fetchLocation, selectedLocation: location, error } = useLocations()
+const { fetchLocation, selectedLocation: location, error, applyLocationFreshness } = useLocations()
 
 const editing = ref(false)
 
@@ -137,6 +144,11 @@ onMounted(async () => {
     await fetchLocation(locationId.value)
   }
 })
+
+function handleFreshnessUpdated(freshness: FreshnessSummary) {
+  if (!location.value) return
+  applyLocationFreshness?.(location.value.id, freshness)
+}
 
 async function refreshLocation() {
   if (locationId.value) {

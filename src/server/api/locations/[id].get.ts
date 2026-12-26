@@ -8,12 +8,15 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const location = await withDatabaseErrorHandling(() =>
-    prisma.location.findUnique({
-      where: { id },
-      include: LOCATION_DETAIL_INCLUDE,
-    })
-  )
+  const [location, dbUser] = await Promise.all([
+    withDatabaseErrorHandling(() =>
+      prisma.location.findUnique({
+        where: { id },
+        include: LOCATION_DETAIL_INCLUDE,
+      })
+    ),
+    typeof getOptionalDbUser === 'function' ? getOptionalDbUser(event) : Promise.resolve(null),
+  ])
 
   if (!location) {
     throw createError({
@@ -22,5 +25,5 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return withAverageRating(location)
+  return withLocationDetail(location, dbUser?.id ?? null)
 })

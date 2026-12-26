@@ -86,6 +86,40 @@
         </div>
       </div>
 
+      <!-- Universal Dog-Access Details -->
+      <div v-if="dealbreakerChips.length > 0" class="flex items-start gap-3">
+        <svg
+          class="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-600"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+        <div>
+          <p class="mb-2 font-medium text-gray-900">Dog Access</p>
+          <div class="flex flex-wrap gap-2">
+            <span
+              v-for="chip in dealbreakerChips"
+              :key="chip.key"
+              class="rounded-full border px-2.5 py-0.5 text-sm"
+              :class="
+                chip.tone === 'positive'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              "
+            >
+              {{ chip.label }}
+            </span>
+          </div>
+        </div>
+      </div>
+
       <!-- No Features -->
       <div v-if="!hasFeatures" class="py-8 text-center text-gray-500">
         <svg
@@ -128,5 +162,8 @@ const featureByKey = computed(() => {
   return map
 })
 
-const hasFeatures = computed(() => features.value.length > 0 || amenities.value.length > 0)
+const dealbreakerChips = computed(() => locationDealbreakerChips(props.location))
+const hasFeatures = computed(
+  () => features.value.length > 0 || amenities.value.length > 0 || dealbreakerChips.value.length > 0
+)
 </script>

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { PUBLIC_USER_SELECT } from '#server/utils/public-user'
+import { CHECK_IN_SUMMARY_SELECT } from '#server/utils/location'
 import { setupServerMocks, createMockEvent } from '../../../../helpers/server'
 
 const mocks = setupServerMocks()
@@ -82,6 +83,9 @@ describe('GET /api/locations/[id]', () => {
         reviews: {
           include: { author: { select: PUBLIC_USER_SELECT } },
           orderBy: { createdAt: 'desc' },
+        },
+        checkIns: {
+          select: CHECK_IN_SUMMARY_SELECT,
         },
         _count: {
           select: {

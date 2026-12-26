@@ -12,6 +12,7 @@ CREATE TABLE "ChatRequest" (
     "recipientId" TEXT NOT NULL,
     "message" TEXT,
     "status" "ChatRequestStatus" NOT NULL DEFAULT 'PENDING',
+    "pairKey" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -19,10 +20,16 @@ CREATE TABLE "ChatRequest" (
 );
 
 -- CreateIndex
+CREATE UNIQUE INDEX "ChatRequest_pairKey_key" ON "ChatRequest"("pairKey");
+
+-- CreateIndex
 CREATE INDEX "ChatRequest_recipientId_status_idx" ON "ChatRequest"("recipientId", "status");
 
 -- CreateIndex
 CREATE INDEX "ChatRequest_senderId_status_idx" ON "ChatRequest"("senderId", "status");
+
+-- CreateIndex
+CREATE INDEX "ChatRequest_senderId_createdAt_idx" ON "ChatRequest"("senderId", "createdAt");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ChatRequest_senderId_recipientId_key" ON "ChatRequest"("senderId", "recipientId");

@@ -26,8 +26,12 @@ describe('POST /api/chat-requests', () => {
     mocks.createError.mockImplementation(makeError)
     mocks.requireAuth.mockResolvedValue('clerk_me')
     mocks.readBody.mockResolvedValue({ recipientId: 'other', message: 'Want to walk dogs?' })
-    mocks.prisma.user.findUnique.mockResolvedValueOnce(me).mockResolvedValueOnce(recipient)
-    mocks.prisma.chatRequest.findFirst.mockResolvedValue(null)
+    mocks.prisma.chatRequest.findUnique.mockResolvedValue(null)
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce(me)
+      .mockResolvedValueOnce(recipient)
+    mocks.prisma.chatRequest.findMany.mockResolvedValue([])
     mocks.prisma.chatRequest.create.mockResolvedValue({
       id: 'cr_1',
       senderId: 'me',
@@ -78,10 +82,42 @@ describe('POST /api/chat-requests', () => {
   })
 
   it('returns 409 if a chat request already exists in either direction', async () => {
-    mocks.prisma.chatRequest.findFirst.mockResolvedValue({ id: 'cr_existing', status: 'PENDING' })
+    mocks.prisma.chatRequest.findUnique.mockResolvedValue({
+      id: 'cr_existing',
+      status: 'DECLINED',
+    })
 
     await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 409 })
+    expect(mocks.prisma.chatRequest.findUnique).toHaveBeenCalledWith({
+      where: { pairKey: 'me:other' },
+    })
     expect(mocks.prisma.chatRequest.create).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 when a concurrent insert hits the canonical pair unique constraint', async () => {
+    mocks.prisma.chatRequest.create.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+    )
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'A chat request already exists between you and this person',
+    })
+  })
+
+  it('returns 429 when the sender has reached the hourly chat request limit', async () => {
+    const oldest = new Date(Date.now() - 10 * 60 * 1000)
+    mocks.prisma.chatRequest.findMany.mockResolvedValue(
+      Array.from({ length: 20 }, () => ({ createdAt: oldest }))
+    )
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 429 })
+    expect(mocks.prisma.chatRequest.create).not.toHaveBeenCalled()
+    expect(mocks.setResponseHeader).toHaveBeenCalledWith(
+      expect.anything(),
+      'Retry-After',
+      expect.any(Number)
+    )
   })
 
   it('creates a PENDING chat request when both users have discoverable on', async () => {
@@ -91,6 +127,7 @@ describe('POST /api/chat-requests', () => {
       data: {
         senderId: 'me',
         recipientId: 'other',
+        pairKey: 'me:other',
         message: 'Want to walk dogs?',
       },
     })

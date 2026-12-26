@@ -52,6 +52,7 @@ export type PeopleCardUser = PublicUser &
     | 'dogBreed'
     | 'lookingFor'
     | 'discoverable'
+    | 'instagramHandle'
   >
 
 export interface UpdateUserInput {

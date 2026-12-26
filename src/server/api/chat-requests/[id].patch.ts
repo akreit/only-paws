@@ -20,20 +20,14 @@ export default defineEventHandler(async (event) => {
     prisma.chatRequest.findUnique({
       where: { id },
       include: {
-        sender: { select: PEOPLE_CARD_SELECT },
+        sender: { select: { ...PEOPLE_CARD_SELECT, instagramHandle: true } },
       },
     })
   )
 
-  if (!existing) {
+  // Non-recipients (including strangers) get 404 so request IDs are not leaked
+  if (!existing || existing.recipientId !== me.id) {
     throw createError({ statusCode: 404, message: 'Chat request not found' })
-  }
-
-  if (existing.recipientId !== me.id) {
-    throw createError({
-      statusCode: 403,
-      message: 'Only the recipient can respond to a chat request',
-    })
   }
 
   if (existing.status !== 'PENDING') {
@@ -51,15 +45,40 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const updated = await withDatabaseErrorHandling(() =>
-    prisma.chatRequest.update({
-      where: { id },
+  const result = await withDatabaseErrorHandling(() =>
+    prisma.chatRequest.updateMany({
+      where: { id, recipientId: me.id, status: 'PENDING' },
       data: { status: parsedAction.value },
     })
   )
 
+  if (result.count === 0) {
+    const mine = await withDatabaseErrorHandling(() =>
+      prisma.chatRequest.findFirst({
+        where: { id, recipientId: me.id },
+        select: { id: true },
+      })
+    )
+    if (mine) {
+      throw createError({
+        statusCode: 409,
+        message: 'Chat request has already been resolved',
+      })
+    }
+    throw createError({ statusCode: 404, message: 'Chat request not found' })
+  }
+
+  const updated = await withDatabaseErrorHandling(() =>
+    prisma.chatRequest.findUnique({ where: { id } })
+  )
+  if (!updated) {
+    throw createError({ statusCode: 404, message: 'Chat request not found' })
+  }
+
+  const { instagramHandle, ...senderCard } = existing.sender
+  const { pairKey: _pairKey, ...safe } = updated
   return {
-    ...updated,
-    otherUser: existing.sender,
+    ...safe,
+    otherUser: updated.status === 'ACCEPTED' ? { ...senderCard, instagramHandle } : senderCard,
   }
 })

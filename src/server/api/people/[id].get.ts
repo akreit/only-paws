@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const target = await withDatabaseErrorHandling(() =>
     prisma.user.findUnique({
       where: { id },
-      select: PEOPLE_CARD_SELECT,
+      select: { ...PEOPLE_CARD_SELECT, instagramHandle: true },
     })
   )
 
@@ -18,9 +18,12 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Person not found' })
   }
 
+  // Instagram is contact info: only shared once a chat request between the two is accepted
+  const { instagramHandle, ...personCard } = target
+
   if (target.id === me.id) {
     return {
-      person: target,
+      person: personCard,
       canRequestChat: false,
       chatRequest: null,
     }
@@ -37,8 +40,11 @@ export default defineEventHandler(async (event) => {
     })
   )
 
+  const person =
+    existingRequest?.status === 'ACCEPTED' ? { ...personCard, instagramHandle } : personCard
+
   return {
-    person: target,
+    person,
     canRequestChat: Boolean(me.discoverable && target.discoverable && !existingRequest),
     chatRequest: existingRequest
       ? {
@@ -49,7 +55,7 @@ export default defineEventHandler(async (event) => {
           status: existingRequest.status,
           createdAt: existingRequest.createdAt,
           updatedAt: existingRequest.updatedAt,
-          otherUser: target,
+          otherUser: person,
         }
       : null,
   }

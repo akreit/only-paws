@@ -126,11 +126,22 @@
             class="text-sm font-medium text-green-700"
             data-testid="chat-request-accepted"
           >
-            Chat request accepted — you are connected!
+            <template v-if="person.instagramHandle">
+              Chat request accepted — reach out on Instagram
+              <a
+                :href="instagramHref(person.instagramHandle)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline"
+                data-testid="accepted-instagram-link"
+                >@{{ person.instagramHandle }}</a
+              >
+            </template>
+            <template v-else>Chat request accepted.</template>
           </p>
 
           <p v-else class="text-sm text-gray-500" data-testid="chat-request-declined">
-            Chat request declined.
+            This chat request was declined and cannot be sent again.
           </p>
         </template>
 
@@ -194,6 +205,10 @@ import Button from '~/components/ui/Button.vue'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
 import { useDiscoverablePrompt } from '~/composables/useDiscoverablePrompt'
 
+function instagramHref(handle: string) {
+  return `https://instagram.com/${encodeURIComponent(handle)}`
+}
+
 const route = useRoute()
 const userStore = useUserStore()
 const { isSignedIn, isLoaded } = useAuth()
@@ -251,7 +266,12 @@ async function handleSendRequest() {
 async function handleRespond(status: ChatRequestAction) {
   if (!chatRequest.value) return
   try {
-    chatRequest.value = await respondToChatRequest(chatRequest.value.id, status)
+    const updated = await respondToChatRequest(chatRequest.value.id, status)
+    chatRequest.value = updated
+    // The server only returns the other owner's Instagram handle once the request is accepted
+    if (updated.status === 'ACCEPTED' && person.value && updated.otherUser?.instagramHandle) {
+      person.value = { ...person.value, instagramHandle: updated.otherUser.instagramHandle }
+    }
   } catch {
     // usePeople already toasted the error
   }

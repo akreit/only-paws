@@ -39,9 +39,26 @@ describe('useDiscoverablePrompt', () => {
     expect(triggerAfterMeaningfulAction()).toBe(true)
     expect(isOpen.value).toBe(true)
 
+    // Showing does not persist dismissal, so a reload before choosing can show it again
+    expect(window.localStorage.getItem('only-paws:discoverable-prompt-dismissed:u1')).toBeNull()
+
     useUserStore().closeDiscoverablePrompt()
+    expect(triggerAfterMeaningfulAction()).toBe(true)
+    expect(isOpen.value).toBe(true)
+  })
+
+  it('does not write localStorage when the prompt is only shown, and writes it on dismiss', async () => {
+    useUserStore().setUser(
+      createMockUser({ id: 'u6', discoverable: false, discoverablePromptDismissed: false })
+    )
+    const { triggerAfterMeaningfulAction, dismissPrompt } = useDiscoverablePrompt()
+
+    triggerAfterMeaningfulAction()
+    expect(window.localStorage.getItem('only-paws:discoverable-prompt-dismissed:u6')).toBeNull()
+
+    await dismissPrompt()
+    expect(window.localStorage.getItem('only-paws:discoverable-prompt-dismissed:u6')).toBe('1')
     expect(triggerAfterMeaningfulAction()).toBe(false)
-    expect(isOpen.value).toBe(false)
   })
 
   it('does not open when discoverable is already on or already dismissed on the server', () => {

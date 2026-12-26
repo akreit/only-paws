@@ -50,8 +50,7 @@ export function useDiscoverablePrompt() {
   /** Call after a meaningful action (saving a place or viewing another owner's profile). */
   function triggerAfterMeaningfulAction(): boolean {
     if (!canShowPrompt()) return false
-    const user = userStore.user
-    if (user) markLocallyDismissed(user.id)
+    // Showing is not a dismissal: localStorage is written only when the user chooses
     userStore.openDiscoverablePrompt()
     return true
   }

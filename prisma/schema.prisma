@@ -197,6 +197,8 @@ model ChatRequest {
   recipientId String
   message     String?
   status      ChatRequestStatus @default(PENDING)
+  // Canonical unordered pair: min(senderId, recipientId):max(...), so A→B and B→A collide
+  pairKey     String            @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

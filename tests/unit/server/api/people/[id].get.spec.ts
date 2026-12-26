@@ -113,4 +113,39 @@ describe('GET /api/people/[id]', () => {
     expect(result.canRequestChat).toBe(false)
     expect(result.chatRequest).toBeNull()
   })
+  it('does not expose instagramHandle unless the chat request is accepted', async () => {
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce(me)
+      .mockResolvedValueOnce({ ...targetUser, instagramHandle: 'alex.paws' })
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue({
+      id: 'cr_1',
+      senderId: 'me',
+      recipientId: 'other',
+      message: null,
+      status: 'PENDING',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+
+    const pending = (await handler(createMockEvent())) as { person: Record<string, unknown> }
+    expect(pending.person).not.toHaveProperty('instagramHandle')
+
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce(me)
+      .mockResolvedValueOnce({ ...targetUser, instagramHandle: 'alex.paws' })
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue({
+      id: 'cr_1',
+      senderId: 'me',
+      recipientId: 'other',
+      message: null,
+      status: 'ACCEPTED',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+
+    const accepted = (await handler(createMockEvent())) as { person: Record<string, unknown> }
+    expect(accepted.person.instagramHandle).toBe('alex.paws')
+  })
 })

@@ -41,3 +41,12 @@ export function validateChatRequestAction(
   }
   return { ok: true, value: input as ChatRequestAction }
 }
+
+/** Chat requests one user may send per rolling hour. */
+export const CHAT_REQUEST_HOURLY_LIMIT = 20
+export const CHAT_REQUEST_WINDOW_MS = 60 * 60 * 1000
+
+/** Canonical key for an unordered pair of users, identical for A→B and B→A. */
+export function chatRequestPairKey(userAId: string, userBId: string): string {
+  return userAId < userBId ? `${userAId}:${userBId}` : `${userBId}:${userAId}`
+}

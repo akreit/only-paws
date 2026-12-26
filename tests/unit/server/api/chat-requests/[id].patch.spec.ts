@@ -23,10 +23,15 @@ describe('PATCH /api/chat-requests/[id]', () => {
     mocks.readBody.mockResolvedValue({ status: 'ACCEPTED' })
     mocks.prisma.user.findUnique.mockResolvedValue(me)
     mocks.prisma.chatRequest.findUnique.mockResolvedValue(pendingRequest)
-    mocks.prisma.chatRequest.update.mockImplementation(async ({ data }) => ({
-      ...pendingRequest,
-      ...data,
-    }))
+    mocks.prisma.chatRequest.updateMany.mockResolvedValue({ count: 1 })
+    let reads = 0
+    mocks.prisma.chatRequest.findUnique.mockImplementation(async () => {
+      reads += 1
+      if (reads === 1) return pendingRequest
+      const status = (await mocks.readBody()).status
+      return { ...pendingRequest, status }
+    })
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue({ id: 'cr_1' })
   })
 
   it('rejects invalid status with 400', async () => {
@@ -34,12 +39,13 @@ describe('PATCH /api/chat-requests/[id]', () => {
     await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 400 })
   })
 
-  it('rejects non-recipient with 403', async () => {
+  it('returns 404 for non-recipients so request IDs are not leaked', async () => {
     mocks.prisma.chatRequest.findUnique.mockResolvedValue({
       ...pendingRequest,
       recipientId: 'someone_else',
     })
-    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 403 })
+    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 404 })
+    expect(mocks.prisma.chatRequest.updateMany).not.toHaveBeenCalled()
   })
 
   it('rejects already resolved request with 409', async () => {
@@ -65,8 +71,8 @@ describe('PATCH /api/chat-requests/[id]', () => {
   it('allows recipient to accept when both users have discoverable on', async () => {
     const result = (await handler(createMockEvent())) as Record<string, unknown>
 
-    expect(mocks.prisma.chatRequest.update).toHaveBeenCalledWith({
-      where: { id: 'cr_1' },
+    expect(mocks.prisma.chatRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'cr_1', recipientId: 'me', status: 'PENDING' },
       data: { status: 'ACCEPTED' },
     })
     expect(result).toMatchObject({
@@ -82,5 +88,19 @@ describe('PATCH /api/chat-requests/[id]', () => {
 
     const result = (await handler(createMockEvent())) as Record<string, unknown>
     expect(result).toMatchObject({ id: 'cr_1', status: 'DECLINED' })
+  })
+
+  it('returns 409 when a concurrent response already resolved the request', async () => {
+    mocks.prisma.chatRequest.updateMany.mockResolvedValue({ count: 0 })
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue({ id: 'cr_1' })
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 409 })
+  })
+
+  it('returns 404 when the atomic update matches nothing and the caller is not the recipient', async () => {
+    mocks.prisma.chatRequest.updateMany.mockResolvedValue({ count: 0 })
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue(null)
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 404 })
   })
 })

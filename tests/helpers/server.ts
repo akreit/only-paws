@@ -54,6 +54,8 @@ export function setupServerMocks() {
       findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
     },
     $queryRaw: vi.fn(),
   }

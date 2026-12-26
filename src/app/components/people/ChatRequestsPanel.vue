@@ -54,6 +54,13 @@
             </div>
 
             <p v-if="req.message" class="mt-2 text-sm text-gray-700">"{{ req.message }}"</p>
+            <p
+              v-if="req.status === 'DECLINED'"
+              class="mt-2 text-sm text-gray-500"
+              data-testid="chat-request-declined-note"
+            >
+              This chat request was declined and cannot be sent again.
+            </p>
 
             <div v-if="req.status === 'PENDING'" class="mt-3 flex gap-2">
               <Button
@@ -109,6 +116,13 @@
               </span>
             </div>
             <p v-if="req.message" class="mt-2 text-sm text-gray-700">"{{ req.message }}"</p>
+            <p
+              v-if="req.status === 'DECLINED'"
+              class="mt-2 text-sm text-gray-500"
+              data-testid="chat-request-declined-note"
+            >
+              This chat request was declined and cannot be sent again.
+            </p>
           </li>
         </ul>
       </div>

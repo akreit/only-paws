@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useUserStore } from '~/stores/user'
 import PersonProfilePage from '~/pages/people/[id].vue'
 import { createMockUser } from '../../fixtures/factories'
+import { instagramProfileUrl } from '#shared/utils/instagram'
 
 const fetchPersonProfile = vi.fn()
 const sendChatRequest = vi.fn()
@@ -54,6 +55,7 @@ describe('people/[id] page', () => {
     vi.stubGlobal('useHead', vi.fn())
     vi.stubGlobal('useRoute', () => ({ params: { id: 'p1' } }))
     vi.stubGlobal('useUserStore', useUserStore)
+    vi.stubGlobal('instagramProfileUrl', instagramProfileUrl)
     vi.stubGlobal('useAuth', () => ({ isSignedIn, isLoaded }))
     vi.stubGlobal('usePeople', () => ({
       loading,
@@ -154,6 +156,61 @@ describe('people/[id] page', () => {
     await flushPromises()
 
     expect(respondToChatRequest).toHaveBeenCalledWith('cr_in', 'ACCEPTED')
-    expect(wrapper.find('[data-testid="chat-request-accepted"]').exists()).toBe(true)
+    const accepted = wrapper.find('[data-testid="chat-request-accepted"]')
+    expect(accepted.exists()).toBe(true)
+    expect(accepted.text()).toBe('Chat request accepted.')
+    expect(accepted.text()).not.toContain('connected')
+  })
+
+  it('shows the Instagram handle only in the accepted state when one is set', async () => {
+    useUserStore().setUser(createMockUser({ id: 'me', discoverable: true }))
+    fetchPersonProfile.mockResolvedValue({
+      person: { ...targetPerson, instagramHandle: 'elena.paws' },
+      canRequestChat: false,
+      chatRequest: {
+        id: 'cr_ok',
+        senderId: 'me',
+        recipientId: 'p1',
+        message: null,
+        status: 'ACCEPTED',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        otherUser: targetPerson,
+      },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="chat-request-accepted"]').text()).toContain(
+      'Chat request accepted — reach out on Instagram'
+    )
+    expect(wrapper.find('[data-testid="accepted-instagram-link"]').text()).toBe('@elena.paws')
+  })
+
+  it('says a declined request cannot be sent again', async () => {
+    useUserStore().setUser(createMockUser({ id: 'me', discoverable: true }))
+    fetchPersonProfile.mockResolvedValue({
+      person: targetPerson,
+      canRequestChat: false,
+      chatRequest: {
+        id: 'cr_no',
+        senderId: 'me',
+        recipientId: 'p1',
+        message: null,
+        status: 'DECLINED',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        otherUser: targetPerson,
+      },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="chat-request-declined"]').text()).toBe(
+      'This chat request was declined and cannot be sent again.'
+    )
+    expect(wrapper.find('[data-testid="request-to-chat-btn"]').exists()).toBe(false)
   })
 })

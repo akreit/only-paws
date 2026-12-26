@@ -1,3 +1,9 @@
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
+  )
+}
+
 export default defineEventHandler(async (event) => {
   const me = await requireDbUser(event)
   const body = await readBody(event)
@@ -42,15 +48,29 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Person not found' })
   }
 
-  const existing = await withDatabaseErrorHandling(() =>
-    prisma.chatRequest.findFirst({
-      where: {
-        OR: [
-          { senderId: me.id, recipientId: recipient.id },
-          { senderId: recipient.id, recipientId: me.id },
-        ],
-      },
+  // DB-backed hourly limit so it holds across serverless instances
+  const windowStart = new Date(Date.now() - CHAT_REQUEST_WINDOW_MS)
+  const recent = await withDatabaseErrorHandling(() =>
+    prisma.chatRequest.findMany({
+      where: { senderId: me.id, createdAt: { gte: windowStart } },
+      select: { createdAt: true },
+      orderBy: { createdAt: 'asc' },
+      take: CHAT_REQUEST_HOURLY_LIMIT,
     })
+  )
+  if (recent.length >= CHAT_REQUEST_HOURLY_LIMIT) {
+    const oldest = recent[0]!.createdAt
+    const retryAt = new Date(oldest.getTime() + CHAT_REQUEST_WINDOW_MS)
+    throwRateLimited(
+      event,
+      `Too many chat requests. Try again after ${retryAt.toISOString()}`,
+      retryAt
+    )
+  }
+
+  const pairKey = chatRequestPairKey(me.id, recipient.id)
+  const existing = await withDatabaseErrorHandling(() =>
+    prisma.chatRequest.findUnique({ where: { pairKey } })
   )
 
   if (existing) {
@@ -60,18 +80,32 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const created = await withDatabaseErrorHandling(() =>
-    prisma.chatRequest.create({
-      data: {
-        senderId: me.id,
-        recipientId: recipient.id,
-        message: parsedMessage.value,
-      },
-    })
-  )
+  let created
+  try {
+    created = await withDatabaseErrorHandling(() =>
+      prisma.chatRequest.create({
+        data: {
+          senderId: me.id,
+          recipientId: recipient.id,
+          pairKey,
+          message: parsedMessage.value,
+        },
+      })
+    )
+  } catch (error) {
+    // Concurrent A→B / B→A or duplicate same-direction inserts hit the unique pairKey
+    if (isUniqueViolation(error)) {
+      throw createError({
+        statusCode: 409,
+        message: 'A chat request already exists between you and this person',
+      })
+    }
+    throw error
+  }
 
+  const { pairKey: _pairKey, ...safe } = created
   return {
-    ...created,
+    ...safe,
     otherUser: recipient,
   }
 })

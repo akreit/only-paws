@@ -1,5 +1,7 @@
 import type { Review } from './review'
 import type { Photo } from './photo'
+import type { FreshnessSummary, TurnedAwayReasonValue } from '../../../shared/utils/freshness'
+export type { FreshnessSummary, TurnedAwayReasonValue }
 
 export enum LocationType {
   RESTAURANT = 'RESTAURANT',
@@ -31,6 +33,10 @@ export interface Location {
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string
+  coveredSeating?: boolean | null
+  largeDogsWelcome?: boolean | null
+  hasTimeRestrictions?: boolean | null
+  timeRestrictionsNote?: string | null
   createdById: string
   createdAt: Date
   updatedAt: Date
@@ -42,6 +48,7 @@ export interface Location {
     favorites: number
   }
   averageRating?: number
+  freshness?: FreshnessSummary
 }
 
 export interface CreateLocationInput {
@@ -59,6 +66,10 @@ export interface CreateLocationInput {
   breedRestrictions?: string
   offLeashArea?: boolean
   amenities?: string[]
+  coveredSeating?: boolean | null
+  largeDogsWelcome?: boolean | null
+  hasTimeRestrictions?: boolean | null
+  timeRestrictionsNote?: string | null
 }
 
 export interface GooglePlaceDetails {
@@ -83,6 +94,10 @@ export interface UpdateLocationInput {
   offLeashArea?: boolean | null
   breedRestrictions?: string | null
   amenities?: string[] | null
+  coveredSeating?: boolean | null
+  largeDogsWelcome?: boolean | null
+  hasTimeRestrictions?: boolean | null
+  timeRestrictionsNote?: string | null
 }
 
 export interface LocationFilters {

@@ -1,3 +1,4 @@
+import { MAX_TIME_RESTRICTIONS_NOTE_LENGTH } from '#shared/utils/freshness'
 import { describe, expect, it } from 'vitest'
 import { parseLocationUpdate } from '#server/utils/location-update'
 
@@ -79,6 +80,56 @@ describe('parseLocationUpdate', () => {
   it('supports partial updates and returns only the provided fields', () => {
     expect(parseLocationUpdate({ type: 'PARK', leashRequired: false })).toEqual({
       data: { type: 'PARK', leashRequired: false },
+    })
+  })
+})
+
+describe('parseLocationUpdate dealbreaker fields', () => {
+  it('accepts valid dealbreaker booleans, nulls, and trimmed restriction notes', () => {
+    const result = parseLocationUpdate({
+      coveredSeating: true,
+      largeDogsWelcome: false,
+      hasTimeRestrictions: true,
+      timeRestrictionsNote: '  Weekdays only  ',
+    })
+    expect(result).toEqual({
+      data: {
+        coveredSeating: true,
+        largeDogsWelcome: false,
+        hasTimeRestrictions: true,
+        timeRestrictionsNote: 'Weekdays only',
+      },
+    })
+  })
+
+  it('clears timeRestrictionsNote when hasTimeRestrictions is set to false or null', () => {
+    expect(parseLocationUpdate({ hasTimeRestrictions: false })).toEqual({
+      data: { hasTimeRestrictions: false, timeRestrictionsNote: null },
+    })
+    expect(parseLocationUpdate({ hasTimeRestrictions: null })).toEqual({
+      data: { hasTimeRestrictions: null, timeRestrictionsNote: null },
+    })
+  })
+
+  it('rejects non-empty timeRestrictionsNote when hasTimeRestrictions is false', () => {
+    expect(
+      parseLocationUpdate({ hasTimeRestrictions: false, timeRestrictionsNote: 'Weekends' })
+    ).toEqual({
+      error: 'timeRestrictionsNote can only be set when hasTimeRestrictions is true',
+    })
+  })
+
+  it('rejects overly long timeRestrictionsNote and invalid boolean types', () => {
+    expect(
+      parseLocationUpdate({
+        hasTimeRestrictions: true,
+        timeRestrictionsNote: 'a'.repeat(MAX_TIME_RESTRICTIONS_NOTE_LENGTH + 1),
+      })
+    ).toEqual({
+      error: `timeRestrictionsNote must be at most ${MAX_TIME_RESTRICTIONS_NOTE_LENGTH} characters`,
+    })
+    expect(parseLocationUpdate({ coveredSeating: 'yes' })).toEqual({
+      error: 'coveredSeating must be a boolean or null',
     })
   })
 })

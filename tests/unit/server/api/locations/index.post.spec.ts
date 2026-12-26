@@ -83,7 +83,7 @@ describe('POST /api/locations', () => {
         }),
       })
     )
-    expect(result).toEqual(created)
+    expect(result).toMatchObject(created)
   })
 
   it('parses latitude and longitude as floats', async () => {
@@ -161,7 +161,7 @@ describe('POST /api/locations', () => {
 
     const result = await handler(createMockEvent())
 
-    expect(result).toEqual(created)
+    expect(result).toMatchObject(created)
   })
 
   it('returns an existing location when the googlePlaceId already exists', async () => {
@@ -187,7 +187,7 @@ describe('POST /api/locations', () => {
       })
     )
     expect(mocks.prisma.location.create).not.toHaveBeenCalled()
-    expect(result).toEqual(existingLocation)
+    expect(result).toMatchObject(existingLocation)
   })
 
   it('does not try to deduplicate when googlePlaceId is blank', async () => {

@@ -45,6 +45,7 @@ model User {
   comments  Comment[]
   favorites Favorite[]
   gallery   UserPhoto[]
+  checkIns  PlaceCheckIn[]
 
   @@index([discoverable, approxLatitude, approxLongitude])
 }
@@ -62,10 +63,14 @@ model Location {
   phone       String?
   hours       String?
 
-  leashRequired     Boolean?
-  breedRestrictions String?
-  offLeashArea      Boolean?
-  amenities         String?
+  leashRequired        Boolean?
+  breedRestrictions    String?
+  offLeashArea         Boolean?
+  amenities            String?
+  coveredSeating       Boolean?
+  largeDogsWelcome     Boolean?
+  hasTimeRestrictions  Boolean?
+  timeRestrictionsNote String?
 
   createdBy   User   @relation(fields: [createdById], references: [id])
   createdById String
@@ -76,6 +81,7 @@ model Location {
   reviews   Review[]
   photos    Photo[]
   favorites Favorite[]
+  checkIns  PlaceCheckIn[]
 
   @@index([latitude, longitude])
 }
@@ -183,4 +189,35 @@ enum LocationType {
   GROOMER
   VETERINARIAN
   OTHER
+}
+
+model PlaceCheckIn {
+  id     String             @id @default(cuid())
+  status PlaceCheckInStatus
+  reason TurnedAwayReason?
+
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  locationId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([locationId, userId])
+  @@index([locationId, status, updatedAt])
+  @@index([userId])
+}
+
+enum PlaceCheckInStatus {
+  CONFIRMED
+  TURNED_AWAY
+}
+
+enum TurnedAwayReason {
+  NO_DOGS_ANYMORE
+  SIZE_BREED_LIMIT
+  DAY_TIME_RESTRICTION
+  WEATHER_OUTDOOR_CLOSED
 }

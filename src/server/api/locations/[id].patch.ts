@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  await requireDbUser(event)
+  const dbUser = await requireDbUser(event)
   const id = getRouterParam(event, 'id')
 
   if (!id) {
@@ -25,6 +25,18 @@ export default defineEventHandler(async (event) => {
       return null
     }
 
+    const effectiveHasRestrictions =
+      parsed.data.hasTimeRestrictions !== undefined
+        ? parsed.data.hasTimeRestrictions
+        : existing.hasTimeRestrictions
+
+    if (parsed.data.timeRestrictionsNote && effectiveHasRestrictions !== true) {
+      throw createError({
+        statusCode: 400,
+        message: 'timeRestrictionsNote can only be set when hasTimeRestrictions is true',
+      })
+    }
+
     return prisma.location.update({
       where: { id },
       data: parsed.data,
@@ -39,5 +51,5 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return withAverageRating(location)
+  return withLocationDetail(location, dbUser.id)
 })

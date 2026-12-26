@@ -39,6 +39,7 @@ describe('PATCH /api/users/people-settings', () => {
     [null],
     [[1]],
     [{ discoverable: 'yes' }],
+    [{ dismissDiscoverablePrompt: 'yes' }],
     [{ latitude: 52 }],
     [{ latitude: 'a', longitude: 1 }],
     [{ latitude: 91, longitude: 0 }],
@@ -102,6 +103,7 @@ describe('PATCH /api/users/people-settings', () => {
     )
     expect(result).toEqual({
       discoverable: true,
+      discoverablePromptDismissed: true,
       hasApproxLocation: true,
       approxLocationUpdatedAt: expect.any(Date),
     })
@@ -302,7 +304,7 @@ describe('PATCH /api/users/people-settings', () => {
 
     expect(mocks.prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'me' },
-      data: { discoverable: true },
+      data: { discoverable: true, discoverablePromptDismissedAt: expect.any(Date) },
     })
   })
 
@@ -324,6 +326,7 @@ describe('PATCH /api/users/people-settings', () => {
 
     expect(result).toEqual({
       discoverable: false,
+      discoverablePromptDismissed: false,
       hasApproxLocation: false,
       approxLocationUpdatedAt: new Date(0),
     })
@@ -341,5 +344,36 @@ describe('PATCH /api/users/people-settings', () => {
 
     expect(mocks.prisma.user.update).not.toHaveBeenCalled()
     expect(result).toMatchObject({ discoverable: true, hasApproxLocation: true })
+  })
+})
+
+describe('PATCH /api/users/people-settings (discoverable prompt dismissal)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mocks.createError.mockImplementation(makeError)
+    mocks.requireAuth.mockResolvedValue('clerk_123')
+    mocks.prisma.user.findUnique.mockResolvedValue({ ...stored, discoverable: false })
+    mocks.prisma.user.update.mockImplementation(async ({ data }) => ({
+      ...stored,
+      discoverable: false,
+      ...data,
+    }))
+  })
+
+  it('persists one-time prompt dismissal without turning discoverable on', async () => {
+    mocks.readBody.mockResolvedValue({ dismissDiscoverablePrompt: true })
+
+    const result = await handler(createMockEvent())
+
+    expect(mocks.prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'me' },
+      data: { discoverablePromptDismissedAt: expect.any(Date) },
+    })
+    expect(result).toEqual({
+      discoverable: false,
+      discoverablePromptDismissed: true,
+      hasApproxLocation: false,
+      approxLocationUpdatedAt: null,
+    })
   })
 })

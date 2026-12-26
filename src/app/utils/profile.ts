@@ -7,6 +7,7 @@ import type { LookingFor, ProfileUpdateInput } from '../types/user'
 export const PROFILE_LIMITS = {
   bio: 500,
   homeCity: 100,
+  neighborhood: 100,
   dogName: 50,
   dogBreed: 100,
 } as const
@@ -27,7 +28,7 @@ export function countCharacters(value: string): number {
   return Array.from(value).length
 }
 
-const TEXT_FIELDS = ['bio', 'homeCity', 'dogName', 'dogBreed'] as const
+const TEXT_FIELDS = ['bio', 'homeCity', 'neighborhood', 'dogName', 'dogBreed'] as const
 
 export function validateProfileUpdate(input: unknown): ProfileValidationResult {
   const errors: ProfileFieldError[] = []

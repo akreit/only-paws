@@ -1,0 +1,116 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { setupServerMocks, createMockEvent, makeError } from '../../../../helpers/server'
+
+const mocks = setupServerMocks()
+const handler = (await import('#server/api/people/[id].get')).default
+
+const me = {
+  id: 'me',
+  clerkUserId: 'clerk_me',
+  discoverable: true,
+}
+
+const targetUser = {
+  id: 'other',
+  username: 'alex',
+  avatarUrl: null,
+  profilePhotoUrl: null,
+  bio: 'Early morning walks',
+  homeCity: 'Austin',
+  neighborhood: 'Zilker',
+  hasDog: true,
+  dogName: 'Milo',
+  dogBreed: 'Labrador',
+  lookingFor: ['PLAYDATES'],
+  discoverable: true,
+}
+
+describe('GET /api/people/[id]', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mocks.createError.mockImplementation(makeError)
+    mocks.requireAuth.mockResolvedValue('clerk_me')
+    mocks.getRouterParam.mockReturnValue('other')
+    mocks.prisma.user.findUnique.mockResolvedValueOnce(me).mockResolvedValueOnce(targetUser)
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue(null)
+  })
+
+  it('requires authentication', async () => {
+    mocks.requireAuth.mockRejectedValue(new Error('Unauthorized'))
+    await expect(handler(createMockEvent())).rejects.toThrow('Unauthorized')
+  })
+
+  it('returns 404 when the target user has discoverable off (cannot be found)', async () => {
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce(me)
+      .mockResolvedValueOnce({ ...targetUser, discoverable: false })
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({
+      statusCode: 404,
+      message: 'Person not found',
+    })
+  })
+
+  it('returns 404 when the target user does not exist', async () => {
+    mocks.prisma.user.findUnique.mockReset().mockResolvedValueOnce(me).mockResolvedValueOnce(null)
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('sets canRequestChat=true only when both users have discoverable on and no request exists', async () => {
+    const result = (await handler(createMockEvent())) as Record<string, unknown>
+
+    expect(result).toEqual({
+      person: targetUser,
+      canRequestChat: true,
+      chatRequest: null,
+    })
+  })
+
+  it('sets canRequestChat=false when the viewer has discoverable off', async () => {
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce({ ...me, discoverable: false })
+      .mockResolvedValueOnce(targetUser)
+
+    const result = (await handler(createMockEvent())) as Record<string, unknown>
+
+    expect(result.canRequestChat).toBe(false)
+    expect(result.person).toEqual(targetUser)
+  })
+
+  it('sets canRequestChat=false and returns existing chatRequest when one exists', async () => {
+    const existing = {
+      id: 'cr_1',
+      senderId: 'me',
+      recipientId: 'other',
+      message: 'Hi!',
+      status: 'PENDING',
+      createdAt: new Date('2026-12-26T00:00:00Z'),
+      updatedAt: new Date('2026-12-26T00:00:00Z'),
+    }
+    mocks.prisma.chatRequest.findFirst.mockResolvedValue(existing)
+
+    const result = (await handler(createMockEvent())) as Record<string, unknown>
+
+    expect(result.canRequestChat).toBe(false)
+    expect(result.chatRequest).toMatchObject({
+      id: 'cr_1',
+      status: 'PENDING',
+      otherUser: targetUser,
+    })
+  })
+
+  it('allows viewing own profile even if discoverable is off, with canRequestChat=false', async () => {
+    mocks.getRouterParam.mockReturnValue('me')
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce({ ...me, discoverable: false })
+      .mockResolvedValueOnce({ ...targetUser, id: 'me', discoverable: false })
+
+    const result = (await handler(createMockEvent())) as Record<string, unknown>
+    expect(result.canRequestChat).toBe(false)
+    expect(result.chatRequest).toBeNull()
+  })
+})

@@ -48,6 +48,13 @@ export function setupServerMocks() {
       upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
+    chatRequest: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
     $queryRaw: vi.fn(),
   }
 

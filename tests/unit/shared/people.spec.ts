@@ -94,7 +94,15 @@ describe('parsePeopleQuery', () => {
   it('applies defaults', () => {
     expect(parsePeopleQuery({})).toEqual({
       ok: true,
-      value: { radius: 10, page: 1, pageSize: 20, breed: '', lookingFor: [], hasDog: false },
+      value: {
+        radius: 10,
+        page: 1,
+        pageSize: 20,
+        area: '',
+        breed: '',
+        lookingFor: [],
+        hasDog: false,
+      },
     })
   })
 
@@ -104,6 +112,7 @@ describe('parsePeopleQuery', () => {
         radius: ['5'],
         page: '2',
         pageSize: '50',
+        area: ' Kreuzberg ',
         breed: ' Beagle ',
         lookingFor: 'FRIENDS, TIPS,',
         hasDog: 'true',
@@ -114,6 +123,7 @@ describe('parsePeopleQuery', () => {
         radius: 5,
         page: 2,
         pageSize: 50,
+        area: 'Kreuzberg',
         breed: 'Beagle',
         lookingFor: ['FRIENDS', 'TIPS'],
         hasDog: true,
@@ -130,6 +140,7 @@ describe('parsePeopleQuery', () => {
 
   it.each([
     [{ radius: '3' }, 'use one of'],
+    [{ area: 'x'.repeat(101) }, 'Area must be at most 100'],
     [{ radius: 'abc' }, 'Invalid radius'],
     [{ page: '0' }, 'Invalid page'],
     [{ page: '1.5' }, 'Invalid page'],

@@ -128,12 +128,21 @@
             />
           </div>
 
-          <Input
-            id="profile-city"
-            v-model="form.homeCity"
-            label="Home city"
-            :error="errors.homeCity"
-          />
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              id="profile-neighborhood"
+              v-model="form.neighborhood"
+              label="Neighborhood / Area"
+              placeholder="e.g. Park Slope, Mitte"
+              :error="errors.neighborhood"
+            />
+            <Input
+              id="profile-city"
+              v-model="form.homeCity"
+              label="Home city"
+              :error="errors.homeCity"
+            />
+          </div>
 
           <label class="flex items-center gap-2 text-sm font-medium text-gray-700">
             <input v-model="form.hasDog" type="checkbox" class="h-4 w-4 rounded border-gray-300" />
@@ -197,7 +206,9 @@
               >@{{ profile.instagramHandle }}</a
             >
           </p>
-          <p v-if="profile?.homeCity" class="text-gray-600">📍 {{ profile.homeCity }}</p>
+          <p v-if="profile?.neighborhood || profile?.homeCity" class="text-gray-600">
+            📍 {{ [profile?.neighborhood, profile?.homeCity].filter(Boolean).join(', ') }}
+          </p>
           <p v-if="profile?.hasDog" class="text-gray-600">
             🐶
             {{ profile.dogName || 'My dog'
@@ -220,6 +231,8 @@
       </div>
 
       <ProfileMeetPeople />
+
+      <ChatRequestsPanel />
 
       <!-- Stats -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -393,6 +406,7 @@ import Input from '~/components/ui/Input.vue'
 import { useProfile } from '~/composables/useProfile'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
 import ProfileMeetPeople from '~/components/profile/ProfileMeetPeople.vue'
+import ChatRequestsPanel from '~/components/people/ChatRequestsPanel.vue'
 
 const { isSignedIn, isLoaded } = useAuth()
 const { user } = useUser()
@@ -477,6 +491,7 @@ const errors = ref<Record<string, string>>({})
 const form = reactive({
   bio: '',
   instagramHandle: '',
+  neighborhood: '',
   homeCity: '',
   hasDog: false,
   dogName: '',
@@ -487,13 +502,21 @@ const form = reactive({
 const bioCount = computed(() => countCharacters(form.bio.trim()))
 const hasAboutInfo = computed(() => {
   const p = profile.value
-  return !!(p?.bio || p?.instagramHandle || p?.homeCity || p?.hasDog || p?.lookingFor?.length)
+  return !!(
+    p?.bio ||
+    p?.instagramHandle ||
+    p?.neighborhood ||
+    p?.homeCity ||
+    p?.hasDog ||
+    p?.lookingFor?.length
+  )
 })
 
 function startEditing() {
   const p = profile.value
   form.bio = p?.bio ?? ''
   form.instagramHandle = p?.instagramHandle ?? ''
+  form.neighborhood = p?.neighborhood ?? ''
   form.homeCity = p?.homeCity ?? ''
   form.hasDog = p?.hasDog ?? false
   form.dogName = p?.dogName ?? ''

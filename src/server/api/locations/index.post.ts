@@ -8,6 +8,9 @@ export default defineEventHandler(async (event) => {
         author: { select: PUBLIC_USER_SELECT },
       },
     },
+    checkIns: {
+      select: CHECK_IN_SUMMARY_SELECT,
+    },
     _count: {
       select: {
         reviews: true,
@@ -33,6 +36,10 @@ export default defineEventHandler(async (event) => {
     breedRestrictions,
     offLeashArea,
     amenities,
+    coveredSeating,
+    largeDogsWelcome,
+    hasTimeRestrictions,
+    timeRestrictionsNote,
   } = body
 
   const normalizedGooglePlaceId =
@@ -48,6 +55,25 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const dealbreakers = parseDealbreakerFields({
+    coveredSeating,
+    largeDogsWelcome,
+    hasTimeRestrictions,
+    timeRestrictionsNote,
+  })
+  if ('error' in dealbreakers) {
+    throw createError({
+      statusCode: 400,
+      message: dealbreakers.error,
+    })
+  }
+  if (dealbreakers.data.timeRestrictionsNote && dealbreakers.data.hasTimeRestrictions !== true) {
+    throw createError({
+      statusCode: 400,
+      message: 'timeRestrictionsNote can only be set when hasTimeRestrictions is true',
+    })
+  }
+
   if (normalizedGooglePlaceId) {
     const existingLocation = await prisma.location.findUnique({
       where: { googlePlaceId: normalizedGooglePlaceId },
@@ -55,7 +81,7 @@ export default defineEventHandler(async (event) => {
     })
 
     if (existingLocation) {
-      return existingLocation
+      return withLocationDetail(existingLocation, dbUser.id)
     }
   }
 
@@ -76,10 +102,11 @@ export default defineEventHandler(async (event) => {
       breedRestrictions,
       offLeashArea,
       amenities: amenities ? JSON.stringify(amenities) : null,
+      ...dealbreakers.data,
       createdById: dbUser.id,
     },
     include: locationInclude,
   })
 
-  return location
+  return withLocationDetail(location, dbUser.id)
 })

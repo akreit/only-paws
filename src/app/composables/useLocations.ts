@@ -1,4 +1,10 @@
-import type { Location, CreateLocationInput, LocationFilters, UpdateLocationInput } from '~/types'
+import type {
+  Location,
+  CreateLocationInput,
+  FreshnessSummary,
+  LocationFilters,
+  UpdateLocationInput,
+} from '~/types'
 import { locationsCacheBust, markLocationsChanged } from '~/utils/locations-cache'
 
 export const LOCATIONS_UNAVAILABLE_MESSAGE = 'Saved places are currently unavailable'
@@ -132,6 +138,19 @@ export function useLocations() {
     }
   }
 
+  function applyLocationFreshness(id: string, freshness: FreshnessSummary) {
+    const existing =
+      locationsStore.selectedLocation?.id === id
+        ? locationsStore.selectedLocation
+        : locationsStore.locations.find((loc) => loc.id === id)
+    if (!existing) return
+    const updated = { ...existing, freshness }
+    locationsStore.updateLocation(updated)
+    if (locationsStore.selectedLocation?.id === id) {
+      locationsStore.setSelectedLocation(updated)
+    }
+  }
+
   async function deleteLocation(id: string) {
     locationsStore.setLoading(true)
     locationsStore.setError(null)
@@ -165,6 +184,7 @@ export function useLocations() {
     createLocation,
     updateLocation,
     deleteLocation,
+    applyLocationFreshness,
     setFilters: locationsStore.setFilters,
     clearFilters: locationsStore.clearFilters,
   }

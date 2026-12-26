@@ -10,6 +10,10 @@
           v-model:off-leash-area="form.offLeashArea"
           v-model:breed-restrictions="form.breedRestrictions"
           v-model:amenities="form.amenities"
+          v-model:covered-seating="form.coveredSeating"
+          v-model:large-dogs-welcome="form.largeDogsWelcome"
+          v-model:has-time-restrictions="form.hasTimeRestrictions"
+          v-model:time-restrictions-note="form.timeRestrictionsNote"
         />
       </div>
     </form>
@@ -60,6 +64,10 @@ function createFormState() {
     offLeashArea: props.location.offLeashArea ?? false,
     breedRestrictions: props.location.breedRestrictions ?? '',
     amenities: parseAmenities(props.location.amenities),
+    coveredSeating: props.location.coveredSeating ?? null,
+    largeDogsWelcome: props.location.largeDogsWelcome ?? null,
+    hasTimeRestrictions: props.location.hasTimeRestrictions ?? null,
+    timeRestrictionsNote: props.location.timeRestrictionsNote ?? '',
   }
 }
 
@@ -87,6 +95,22 @@ function buildChanges(): UpdateLocationInput {
     JSON.stringify([...initial.amenities].sort())
   ) {
     changes.amenities = form.value.amenities
+  }
+  if (form.value.coveredSeating !== initial.coveredSeating) {
+    changes.coveredSeating = form.value.coveredSeating
+  }
+  if (form.value.largeDogsWelcome !== initial.largeDogsWelcome) {
+    changes.largeDogsWelcome = form.value.largeDogsWelcome
+  }
+  if (form.value.hasTimeRestrictions !== initial.hasTimeRestrictions) {
+    changes.hasTimeRestrictions = form.value.hasTimeRestrictions
+  }
+  const normalizedNote =
+    form.value.hasTimeRestrictions === true ? form.value.timeRestrictionsNote.trim() : ''
+  const initialNote =
+    initial.hasTimeRestrictions === true ? initial.timeRestrictionsNote.trim() : ''
+  if (normalizedNote !== initialNote) {
+    changes.timeRestrictionsNote = normalizedNote || null
   }
 
   return changes

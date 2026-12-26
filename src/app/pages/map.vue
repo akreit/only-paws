@@ -60,8 +60,10 @@
         v-if="selectedSavedLocation"
         ref="locationPanel"
         :location="selectedSavedLocation"
+        :is-signed-in="Boolean(isSignedIn)"
         class="pointer-events-auto absolute inset-x-0 bottom-0 z-20 sm:static sm:min-h-0 sm:w-96 sm:max-w-full"
         @close="dismissAll"
+        @freshness-updated="handleFreshnessUpdated"
       />
     </div>
 
@@ -148,7 +150,12 @@
 </template>
 
 <script setup lang="ts">
-import { LocationType, type CreateLocationInput, type Location } from '~/types'
+import {
+  LocationType,
+  type CreateLocationInput,
+  type FreshnessSummary,
+  type Location,
+} from '~/types'
 import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS } from '~/utils/constants'
 import { useElementBounding, useMediaQuery } from '@vueuse/core'
 import { getMarkerIcon, toGoogleIcon } from '~/utils/map-markers'
@@ -171,7 +178,7 @@ import MapPlacePreviewCard from '~/components/location/MapPlacePreviewCard.vue'
 const { isSignedIn } = useAuth()
 const route = useRoute()
 const router = useRouter()
-const { locations, loading, error: locationsError } = useLocations()
+const { locations, loading, error: locationsError, applyLocationFreshness } = useLocations()
 const { loadGoogleMaps, initializeMap, createMarker, prefetchPlaces } = useMap()
 const { centerOnUserOnce, resolveInitialCenter, trackInitialMap, locateMe, locating } =
   useUserLocation()
@@ -362,6 +369,11 @@ function focusLocation(location: Location) {
 }
 
 /** Closes whatever is open (stored panel or Google preview) and removes `place` from the URL. */
+function handleFreshnessUpdated(freshness: FreshnessSummary) {
+  if (!selectedSavedLocation.value) return
+  applyLocationFreshness(selectedSavedLocation.value.id, freshness)
+}
+
 function dismissAll() {
   search.dismiss()
   placeQuery.clear()

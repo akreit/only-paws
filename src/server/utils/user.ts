@@ -20,6 +20,13 @@ export async function requireDbUser(event: H3Event) {
   )
 }
 
+export async function getOptionalDbUser(event: H3Event) {
+  const clerkUserId = typeof getOptionalAuth === 'function' ? getOptionalAuth(event) : null
+  if (!clerkUserId) return null
+
+  return withDatabaseErrorHandling(() => prisma.user.findUnique({ where: { clerkUserId } }))
+}
+
 type CurrentUserSource = {
   id: string
   clerkUserId: string

@@ -64,6 +64,12 @@
         <span v-if="favoriteCount" class="text-gray-500">· ❤️ {{ favoriteCount }}</span>
       </div>
 
+      <PlaceFreshnessBar
+        :location="location"
+        :is-signed-in="isSignedIn"
+        @updated="emit('freshnessUpdated', $event)"
+      />
+
       <p class="text-sm text-gray-600">📍 {{ location.address }}</p>
 
       <p v-if="location.description" class="line-clamp-4 text-sm text-gray-700">
@@ -84,10 +90,10 @@
         </li>
       </ul>
 
-      <div v-if="location.website || location.phone" class="space-y-1 text-sm">
-        <div v-if="location.phone">
+      <div v-if="location.website || telHref" class="space-y-1 text-sm">
+        <div v-if="telHref && location.phone">
           📞
-          <a :href="`tel:${location.phone}`" class="text-blue-600 hover:underline">
+          <a :href="telHref" class="text-blue-600 hover:underline">
             {{ formatPhoneNumber(location.phone) }}
           </a>
         </div>
@@ -104,31 +110,48 @@
         </div>
       </div>
 
-      <NuxtLink
-        :to="`/locations/${location.id}`"
-        class="inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-      >
-        Details
-      </NuxtLink>
+      <div class="flex items-center gap-2">
+        <a
+          v-if="telHref"
+          :href="telHref"
+          data-testid="map-panel-call"
+          class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50"
+        >
+          📞 Call
+        </a>
+        <NuxtLink
+          :to="`/locations/${location.id}`"
+          class="inline-flex flex-1 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+        >
+          Details
+        </NuxtLink>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { Location } from '~/types'
+import type { FreshnessSummary, Location } from '~/types'
 import { LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS, LOCATION_TYPE_COLORS } from '~/utils/constants'
 import { formatPhoneNumber, formatRating } from '~/utils/formatters'
 import { parseAmenities } from '~/utils/helpers'
 import { locationFeatureLabels } from '~/utils/location-features'
 import Rating from '~/components/ui/Rating.vue'
+import PlaceFreshnessBar from '~/components/location/PlaceFreshnessBar.vue'
 
 interface Props {
   location: Location
+  isSignedIn?: boolean
 }
 
-const props = defineProps<Props>()
-const emit = defineEmits<{ close: [] }>()
+const props = withDefaults(defineProps<Props>(), {
+  isSignedIn: false,
+})
+const emit = defineEmits<{
+  close: []
+  freshnessUpdated: [freshness: FreshnessSummary]
+}>()
 
 const root = ref<HTMLElement>()
 const heading = ref<HTMLElement>()
@@ -138,6 +161,7 @@ const reviewCount = computed(
   () => props.location._count?.reviews ?? props.location.reviews?.length ?? 0
 )
 const favoriteCount = computed(() => props.location._count?.favorites ?? 0)
+const telHref = computed(() => sanitizeTelHref(props.location.phone))
 
 const features = computed(() => [
   ...locationFeatureLabels(props.location).map(({ key, label, detail }) =>

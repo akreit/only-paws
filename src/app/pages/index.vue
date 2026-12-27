@@ -4,8 +4,8 @@
     <section class="bg-gradient-to-br from-blue-50 to-indigo-100 py-20">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="text-center">
-          <h1 class="mb-6 text-5xl font-bold text-gray-900 md:text-6xl">
-            🐾 Discover Dog-Friendly Places
+          <h1 class="mb-6 text-4xl font-bold text-gray-900 sm:text-5xl md:text-6xl">
+            🐾 Discover dog-friendly places & meet local dog owners
           </h1>
           <p class="mx-auto mb-8 max-w-2xl text-xl text-gray-700">
             Find and share the best dog-friendly restaurants, parks, stores, and more. Your perfect

@@ -29,6 +29,8 @@ export default defineNuxtConfig({
       clerkSignInFallbackRedirectUrl: '/',
       clerkSignUpFallbackRedirectUrl: '/',
       googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
+      // Email or http(s) URL shown on /contact. Empty hides the link.
+      supportContact: process.env.NUXT_PUBLIC_SUPPORT_CONTACT || '',
 
       cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
       uploadPreset: process.env.CLOUDINARY_UPLOAD_PRESET || 'default',

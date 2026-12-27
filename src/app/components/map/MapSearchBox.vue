@@ -47,11 +47,27 @@
             <span class="w-6 shrink-0 text-center text-lg" aria-hidden="true">
               {{ item.kind === 'saved' ? LOCATION_TYPE_ICONS[item.locationType] : '🔎' }}
             </span>
-            <span class="min-w-0">
-              <span class="block truncate text-sm font-medium text-gray-900">{{ item.label }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-2">
+                <span class="truncate text-sm font-medium text-gray-900">{{ item.label }}</span>
+                <span
+                  v-if="item.kind === 'saved'"
+                  class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700"
+                  data-testid="search-category-badge"
+                >
+                  {{ LOCATION_TYPE_LABELS[item.locationType] }}
+                </span>
+              </span>
               <span v-if="item.description" class="block truncate text-xs text-gray-500">
                 {{ item.description }}
               </span>
+            </span>
+            <span
+              v-if="item.kind === 'saved' && item.distanceLabel"
+              class="shrink-0 text-xs tabular-nums text-gray-500"
+              data-testid="search-distance"
+            >
+              {{ item.distanceLabel }}
             </span>
           </li>
         </template>
@@ -60,8 +76,12 @@
       <p v-if="loading && !model.flat.length" class="px-3 py-3 text-sm text-gray-500" role="status">
         Searching...
       </p>
-      <p v-else-if="!loading && !model.flat.length" class="px-3 py-3 text-sm text-gray-500">
-        No places found
+      <p
+        v-else-if="!loading && !model.flat.length"
+        class="px-3 py-3 text-sm text-gray-500"
+        data-testid="map-search-empty"
+      >
+        {{ model.emptyMessage || 'No places found' }}
       </p>
       <p v-if="placesUnavailable && !loading" class="px-3 pb-2 pt-1 text-xs text-gray-400">
         Google place suggestions unavailable
@@ -72,7 +92,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { LOCATION_TYPE_ICONS } from '~/utils/constants'
+import { LOCATION_TYPE_ICONS, LOCATION_TYPE_LABELS } from '~/utils/constants'
 import {
   isSearchableQuery,
   moveActiveIndex,

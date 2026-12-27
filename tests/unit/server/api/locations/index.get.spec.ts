@@ -110,31 +110,6 @@ describe('GET /api/locations', () => {
     expect(callArgs.where.type).toBe('DOG_PARK')
   })
 
-  it('filters by search query param with OR on name/description/address', async () => {
-    mocks.getQuery.mockReturnValue({ search: 'central' })
-    mocks.prisma.location.findMany.mockResolvedValue([])
-
-    await handler(createMockEvent())
-
-    const callArgs = mocks.prisma.location.findMany.mock.calls[0][0]
-    expect(callArgs.where.OR).toEqual([
-      { name: { contains: 'central', mode: 'insensitive' } },
-      { description: { contains: 'central', mode: 'insensitive' } },
-      { address: { contains: 'central', mode: 'insensitive' } },
-    ])
-  })
-
-  it('combines type and search filters', async () => {
-    mocks.getQuery.mockReturnValue({ type: 'DOG_PARK', search: 'big' })
-    mocks.prisma.location.findMany.mockResolvedValue([])
-
-    await handler(createMockEvent())
-
-    const callArgs = mocks.prisma.location.findMany.mock.calls[0][0]
-    expect(callArgs.where.type).toBe('DOG_PARK')
-    expect(callArgs.where.OR).toBeDefined()
-  })
-
   it('uses $queryRaw for radius search', async () => {
     mocks.getQuery.mockReturnValue({
       latitude: '40.7128',
@@ -158,16 +133,6 @@ describe('GET /api/locations', () => {
 
     const callArgs = mocks.prisma.location.findMany.mock.calls[0][0]
     expect(callArgs.where.type).toBeUndefined()
-  })
-
-  it('ignores non-string search param', async () => {
-    mocks.getQuery.mockReturnValue({ search: ['arr'] })
-    mocks.prisma.location.findMany.mockResolvedValue([])
-
-    await handler(createMockEvent())
-
-    const callArgs = mocks.prisma.location.findMany.mock.calls[0][0]
-    expect(callArgs.where.OR).toBeUndefined()
   })
 
   it('returns 503 when the database is unreachable', async () => {

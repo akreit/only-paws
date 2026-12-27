@@ -481,8 +481,8 @@ function updateMarkers() {
   markers.forEach((marker) => marker.setMap(null))
   markers.length = 0
 
-  // Create new markers
-  locations.value.forEach((location) => {
+  // Search matches when a query is active; otherwise every place of the selected type
+  search.matchedLocations.value.forEach((location) => {
     const marker = createMarker({
       map,
       position: { lat: location.latitude, lng: location.longitude },
@@ -494,6 +494,9 @@ function updateMarkers() {
     markers.push(marker)
   })
 }
+
+// Client-side ranking can change the drawn set without another store write
+watch(search.matchedLocations, () => updateMarkers())
 
 function focusLocation(location: Location) {
   if (!mapInstance) {

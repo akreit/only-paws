@@ -25,13 +25,12 @@ describe('locations store', () => {
     expect(store.locations).toHaveLength(0)
   })
 
-  it('filters by type and search, and clears filters', () => {
+  it('filters by type and clears filters', () => {
     const store = useLocationsStore()
     store.setLocations([loc('1', 'Central', 'PARK'), loc('2', 'Cafe', 'CAFE')])
     store.setFilters({ type: 'PARK' as never })
     expect(store.filteredLocations).toHaveLength(1)
-    store.setFilters({ search: 'cafe' })
-    expect(store.filteredLocations).toHaveLength(0)
+    expect(store.filteredLocations[0].id).toBe('1')
     store.clearFilters()
     expect(store.filteredLocations).toHaveLength(2)
   })

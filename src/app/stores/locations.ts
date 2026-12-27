@@ -65,16 +65,6 @@ export const useLocationsStore = defineStore('locations', () => {
       result = result.filter((loc) => loc.type === filters.value.type)
     }
 
-    if (filters.value.search) {
-      const searchLower = filters.value.search.toLowerCase()
-      result = result.filter(
-        (loc) =>
-          loc.name.toLowerCase().includes(searchLower) ||
-          loc.description?.toLowerCase().includes(searchLower) ||
-          loc.address.toLowerCase().includes(searchLower)
-      )
-    }
-
     return result
   })
 

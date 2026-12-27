@@ -33,18 +33,6 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // Apply search filter
-  if (query.search && typeof query.search === 'string') {
-    filters.where = {
-      ...filters.where,
-      OR: [
-        { name: { contains: query.search as string, mode: 'insensitive' } },
-        { description: { contains: query.search as string, mode: 'insensitive' } },
-        { address: { contains: query.search as string, mode: 'insensitive' } },
-      ],
-    }
-  }
-
   // Apply radius filter (if coordinates provided)
   if (query.latitude && query.longitude && query.radiusKm) {
     const lat = parseFloat(query.latitude as string)

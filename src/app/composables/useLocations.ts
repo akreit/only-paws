@@ -36,7 +36,6 @@ export function useLocations() {
     try {
       const query = new URLSearchParams()
       if (filters?.type) query.append('type', filters.type)
-      if (filters?.search) query.append('search', filters.search)
       if (filters?.latitude) query.append('latitude', filters.latitude.toString())
       if (filters?.longitude) query.append('longitude', filters.longitude.toString())
       if (filters?.radiusKm) query.append('radiusKm', filters.radiusKm.toString())

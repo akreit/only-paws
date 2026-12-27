@@ -36,8 +36,19 @@ const SCORE = {
   exactName: 500,
   namePrefix: 400,
   nameTokens: 300,
+  // Full raw phrase (category word included) stays above a category+area hit.
+  fuzzyName: 280,
+  // Above nameTokens: an address holding the phrase in order ("12 Park Street") beats a
+  // reordered token match elsewhere ("Street Park").
+  fullAddress: 320,
   categoryArea: 200,
+  // Category-only queries: other-type name lookalikes stay below real category places.
+  otherNameExact: 180,
+  otherNamePrefix: 160,
+  otherNameTokens: 140,
+  otherNameFuzzy: 120,
   weak: 100,
+  otherAddress: 80,
   description: 40,
 } as const
 
@@ -54,30 +65,44 @@ const CATEGORY_PHRASES: CategoryPhrase[] = [
   { tokens: ['pet', 'store'], type: LocationType.STORE },
   { tokens: ['veterinarian'], type: LocationType.VETERINARIAN },
   { tokens: ['veterinary'], type: LocationType.VETERINARIAN },
+  { tokens: ['daycares'], type: LocationType.DAYCARE_BOARDING },
   { tokens: ['daycare'], type: LocationType.DAYCARE_BOARDING },
   { tokens: ['boarding'], type: LocationType.DAYCARE_BOARDING },
+  { tokens: ['groomers'], type: LocationType.GROOMER },
   { tokens: ['grooming'], type: LocationType.GROOMER },
   { tokens: ['groomer'], type: LocationType.GROOMER },
+  { tokens: ['trainers'], type: LocationType.TRAINING_CENTER },
   { tokens: ['training'], type: LocationType.TRAINING_CENTER },
   { tokens: ['trainer'], type: LocationType.TRAINING_CENTER },
+  { tokens: ['restaurants'], type: LocationType.RESTAURANT },
   { tokens: ['restaurant'], type: LocationType.RESTAURANT },
   { tokens: ['walking'], type: LocationType.WALKING_STRETCH },
+  { tokens: ['kennels'], type: LocationType.DAYCARE_BOARDING },
   { tokens: ['kennel'], type: LocationType.DAYCARE_BOARDING },
   { tokens: ['coffee'], type: LocationType.CAFE },
   { tokens: ['cafes'], type: LocationType.CAFE },
   { tokens: ['cafe'], type: LocationType.CAFE },
   { tokens: ['parks'], type: LocationType.PARK },
   { tokens: ['park'], type: LocationType.PARK },
+  { tokens: ['clinics'], type: LocationType.VETERINARIAN },
   { tokens: ['clinic'], type: LocationType.VETERINARIAN },
   { tokens: ['vets'], type: LocationType.VETERINARIAN },
   { tokens: ['vet'], type: LocationType.VETERINARIAN },
+  { tokens: ['trails'], type: LocationType.WALKING_STRETCH },
   { tokens: ['trail'], type: LocationType.WALKING_STRETCH },
+  { tokens: ['walks'], type: LocationType.WALKING_STRETCH },
   { tokens: ['walk'], type: LocationType.WALKING_STRETCH },
+  { tokens: ['stores'], type: LocationType.STORE },
   { tokens: ['store'], type: LocationType.STORE },
+  { tokens: ['shops'], type: LocationType.STORE },
   { tokens: ['shop'], type: LocationType.STORE },
+  { tokens: ['hotels'], type: LocationType.HOTEL },
   { tokens: ['hotel'], type: LocationType.HOTEL },
+  { tokens: ['beaches'], type: LocationType.BEACH },
   { tokens: ['beach'], type: LocationType.BEACH },
+  { tokens: ['pubs'], type: LocationType.BAR },
   { tokens: ['pub'], type: LocationType.BAR },
+  { tokens: ['bars'], type: LocationType.BAR },
   { tokens: ['bar'], type: LocationType.BAR },
 ]
 
@@ -109,20 +134,18 @@ export function normalizeSearchText(value: string): string {
     .replace(/\s+/g, ' ')
 }
 
-function compact(value: string): string {
-  return normalizeSearchText(value).replace(/ /g, '')
+function queryNorms(raw: string): string[] {
+  return normalizeSearchText(raw).split(' ').filter(Boolean)
 }
 
+/** Split the normalized query so punctuation inside a token ("third-wave") becomes words. */
 function splitTokens(raw: string): RawToken[] {
-  return raw
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((token) => ({
-      raw: token.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '') || token,
-      norm: normalizeSearchText(token),
-    }))
-    .filter((token) => token.norm.length > 0)
+  const stripped = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const display = stripped.split(/[^a-zA-Z0-9]+/).filter(Boolean)
+  return queryNorms(raw).map((norm, index) => ({
+    raw: display[index] ?? norm,
+    norm,
+  }))
 }
 
 function phraseAt(norms: string[], index: number): CategoryPhrase | null {
@@ -259,72 +282,101 @@ function matchTokens(tokens: string[], field: string): TokenMatch {
   return { matched: true, fuzzy }
 }
 
-/** Literal name match (word-for-word), so "Cafe Noir" still hits when its type is not CAFE. */
-function nameMatchesWholeQuery(name: string, raw: string): boolean {
-  const normName = normalizeSearchText(name)
-  const normQuery = normalizeSearchText(raw)
-  if (!normQuery) return false
-  if (normName === normQuery || compact(name) === compact(raw)) return true
-  if (normName.startsWith(`${normQuery} `)) return true
+type TextQuality = 'exact' | 'prefix' | 'tokens' | 'fuzzy'
 
-  const nameTokens = normName.split(' ').filter(Boolean)
-  const queryTokens = normQuery.split(' ').filter(Boolean)
-  if (!queryTokens.length) return false
-  const available = [...nameTokens]
-  return queryTokens.every((token) => {
-    const index = available.indexOf(token)
-    if (index < 0) return false
-    available.splice(index, 1)
-    return true
-  })
+interface TextHit {
+  via: 'name' | 'address'
+  quality: TextQuality
 }
 
+/** How strongly every query token matches the name, else the address. */
+function classifyText(place: SearchablePlace, tokens: string[]): TextHit | null {
+  if (!tokens.length) return null
+  const nameMatch = matchTokens(tokens, place.name)
+  if (nameMatch.matched) {
+    const normName = normalizeSearchText(place.name)
+    const normQuery = tokens.join(' ')
+    const compactName = normName.replace(/ /g, '')
+    const compactQuery = normQuery.replace(/ /g, '')
+    if (normQuery && (normName === normQuery || compactName === compactQuery)) {
+      return { via: 'name', quality: 'exact' }
+    }
+    if (
+      normQuery &&
+      (normName.startsWith(`${normQuery} `) ||
+        normName.startsWith(normQuery) ||
+        compactName.startsWith(compactQuery))
+    ) {
+      return { via: 'name', quality: 'prefix' }
+    }
+    return { via: 'name', quality: nameMatch.fuzzy ? 'fuzzy' : 'tokens' }
+  }
+
+  const addressMatch = matchTokens(tokens, place.address)
+  if (!addressMatch.matched) return null
+  return { via: 'address', quality: addressMatch.fuzzy ? 'fuzzy' : 'tokens' }
+}
+
+function nonCategoryScore(hit: TextHit): number {
+  if (hit.via === 'address' || hit.quality === 'fuzzy') return SCORE.weak
+  if (hit.quality === 'exact') return SCORE.exactName
+  if (hit.quality === 'prefix') return SCORE.namePrefix
+  return SCORE.nameTokens
+}
+
+/** Full raw phrase, category word included. Always above a category+area hit. */
+function fullPhraseScore(hit: TextHit): number {
+  if (hit.via === 'address') return SCORE.fullAddress
+  if (hit.quality === 'exact') return SCORE.exactName
+  if (hit.quality === 'prefix') return SCORE.namePrefix
+  if (hit.quality === 'tokens') return SCORE.nameTokens
+  return SCORE.fuzzyName
+}
+
+/** Other-type hits on a category-only query. Always below real places of that type. */
+function belowCategoryScore(hit: TextHit): number {
+  if (hit.via === 'address') return SCORE.otherAddress
+  if (hit.quality === 'exact') return SCORE.otherNameExact
+  if (hit.quality === 'prefix') return SCORE.otherNamePrefix
+  if (hit.quality === 'tokens') return SCORE.otherNameTokens
+  return SCORE.otherNameFuzzy
+}
+
+function matchesCategory(place: SearchablePlace, parsed: ParsedMapQuery): boolean {
+  if (!parsed.categoryTypes.includes(place.type)) return false
+  if (!parsed.textTokens.length) return true
+  return classifyText(place, parsed.textTokens) != null
+}
+
+/**
+ * A place hits if the raw query tokens match its name or address, or if its type is
+ * the queried category and the leftover (non-category) tokens match. Category words
+ * inside a street or place name stay part of the text match ("Park Street").
+ *
+ * When the query is category-only, places of that type rank above other-type name
+ * lookalikes ("bar" must not lose to "Barbeque Nation"). When leftover tokens remain,
+ * a full raw-phrase match ranks by text strength and category+area hits follow.
+ */
 function scorePlace(place: SearchablePlace, parsed: ParsedMapQuery): number | null {
+  const rawTokens = queryNorms(parsed.raw)
   const hasCategory = parsed.categoryTypes.length > 0
-  const textTokens = parsed.textTokens
-  const nameMatch = textTokens.length ? matchTokens(textTokens, place.name) : UNMATCHED
-  const addressMatch = textTokens.length ? matchTokens(textTokens, place.address) : UNMATCHED
-  const descriptionMatch =
-    !hasCategory && textTokens.length ? matchTokens(textTokens, place.description ?? '') : UNMATCHED
-  const typeOk = !hasCategory || parsed.categoryTypes.includes(place.type)
-  const textOk = textTokens.length === 0 || nameMatch.matched || addressMatch.matched
-  const categoryHit = hasCategory && typeOk && textOk
-  // Name can still match when a category word is in the query but the type differs
-  // ("Cafe Noir", or a typo like "Cubon park").
-  const wholeName = matchTokens(
-    normalizeSearchText(parsed.raw).split(' ').filter(Boolean),
-    place.name
-  )
-  const nameException =
-    hasCategory && (nameMatchesWholeQuery(place.name, parsed.raw) || wholeName.matched)
-  const textHit =
-    !hasCategory &&
-    textTokens.length > 0 &&
-    (nameMatch.matched || addressMatch.matched || descriptionMatch.matched)
+  const rawHit = classifyText(place, rawTokens)
+  const inCategory = hasCategory && matchesCategory(place, parsed)
+  const descriptionHit =
+    !hasCategory && rawTokens.length
+      ? matchTokens(rawTokens, place.description ?? '').matched
+      : false
 
-  if (!categoryHit && !nameException && !textHit) return null
+  if (!rawHit && !inCategory && !descriptionHit) return null
+  if (!hasCategory) return rawHit ? nonCategoryScore(rawHit) : SCORE.description
 
-  const normName = normalizeSearchText(place.name)
-  const normQuery = normalizeSearchText(parsed.raw)
-  const compactName = normName.replace(/ /g, '')
-  const compactQuery = normQuery.replace(/ /g, '')
-  if (normQuery && (normName === normQuery || compactName === compactQuery)) return SCORE.exactName
-  if (
-    normQuery &&
-    (normName.startsWith(`${normQuery} `) ||
-      normName.startsWith(normQuery) ||
-      compactName.startsWith(compactQuery))
-  ) {
-    return SCORE.namePrefix
+  if (!parsed.textTokens.length) {
+    if (inCategory) return SCORE.categoryArea
+    return rawHit ? belowCategoryScore(rawHit) : null
   }
-  if (textTokens.length > 0 && nameMatch.matched && !nameMatch.fuzzy && typeOk) {
-    return SCORE.nameTokens
-  }
-  if (nameException) return SCORE.nameTokens
-  if (categoryHit) return SCORE.categoryArea
-  if (nameMatch.matched || addressMatch.matched) return SCORE.weak
-  if (descriptionMatch.matched) return SCORE.description
-  return null
+
+  if (rawHit) return fullPhraseScore(rawHit)
+  return inCategory ? SCORE.categoryArea : null
 }
 
 function compareDistance(a: number | null, b: number | null): number {
@@ -386,7 +438,8 @@ function broaderSuggestions(parsed: ParsedMapQuery): string[] {
   if (parsed.categoryTypes.length && !parsed.areaText) return suggestions
 
   const words = (parsed.areaText ?? parsed.raw).split(/\s+/).filter(Boolean)
-  if (words.length >= 2) add(words[0])
+  const candidates = words.filter((word) => !FILLER_WORDS.has(normalizeSearchText(word)))
+  if (words.length >= 2 && candidates[0]) add(candidates[0])
   return suggestions
 }
 
@@ -402,7 +455,3 @@ export function buildNoResultsMessage(query: string): string {
   }
   return `No matches for '${parsed.raw}'. Try a shorter or different term.`
 }
-
-export const rankMapSearch = rankSavedPlaces
-export const buildEmptySearchMessage = buildNoResultsMessage
-export type SearchOrigin = MapSearchOrigin

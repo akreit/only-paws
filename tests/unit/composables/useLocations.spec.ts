@@ -151,14 +151,13 @@ describe('useLocations.fetchLocations', () => {
 
     await fetchLocations({
       type: 'PARK',
-      search: 'a',
       latitude: 1,
       longitude: 2,
       radiusKm: 3,
     } as never)
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/locations?type=PARK&search=a&latitude=1&longitude=2&radiusKm=3',
+      '/api/locations?type=PARK&latitude=1&longitude=2&radiusKm=3',
       { signal: expect.any(AbortSignal) }
     )
   })
@@ -223,8 +222,8 @@ describe('useLocations.fetchLocations', () => {
       fetchMock.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
       const { fetchLocations, locations, loading } = useLocations()
 
-      const first = fetchLocations({ search: 'par' })
-      const second = fetchLocations({ search: 'park' })
+      const first = fetchLocations({ type: 'PARK' } as never)
+      const second = fetchLocations({ type: 'CAFE' } as never)
 
       newer.resolve([{ id: 'new' }])
       expect(await second).toEqual([{ id: 'new' }])

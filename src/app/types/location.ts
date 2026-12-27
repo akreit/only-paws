@@ -146,7 +146,6 @@ export interface UpdateLocationInput {
 
 export interface LocationFilters {
   type?: LocationType
-  search?: string
   latitude?: number
   longitude?: number
   radiusKm?: number

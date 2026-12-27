@@ -1,5 +1,5 @@
 import type { Location, LocationType } from '~/types'
-import { buildEmptySearchMessage } from '~/utils/map-search-match'
+import { buildNoResultsMessage } from '~/utils/map-search-match'
 
 export const MAX_SAVED_RESULTS = 5
 export const MAX_GOOGLE_RESULTS = 5
@@ -93,9 +93,7 @@ export function buildSearchDropdown(
   const query = options.query?.trim() || undefined
   const emptyMessage =
     options.emptyMessage ??
-    (query && !savedItems.length && !googleItems.length
-      ? buildEmptySearchMessage(query)
-      : undefined)
+    (query && !savedItems.length && !googleItems.length ? buildNoResultsMessage(query) : undefined)
 
   return { groups, flat: groups.flatMap((g) => g.items), query, emptyMessage }
 }

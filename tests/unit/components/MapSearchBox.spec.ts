@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { LocationType } from '~/types'
 import MapSearchBox from '~/components/map/MapSearchBox.vue'
 import { buildSearchDropdown } from '~/utils/map-search'
 import { createMockLocation } from '../../fixtures/factories'
@@ -125,6 +126,31 @@ describe('MapSearchBox', () => {
     await wrapper.find('input').trigger('focus')
 
     expect(wrapper.find('input').attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('renders saved place name, category badge, and distance', async () => {
+    const saved = createMockLocation({ id: 'a', name: 'Bark Park', type: LocationType.PARK })
+    const ranked = buildSearchDropdown([saved], [], { distanceById: { a: '1.2 km' } })
+    const wrapper = factory({ model: ranked })
+    await wrapper.find('input').trigger('focus')
+
+    const option = wrapper.find('[role="option"]')
+    expect(option.text()).toContain('Bark Park')
+    expect(option.get('[data-testid="search-category-badge"]').text()).toBe('Park')
+    expect(option.get('[data-testid="search-distance"]').text()).toBe('1.2 km')
+    wrapper.unmount()
+  })
+
+  it('renders the no-results suggestion instead of a dead end', async () => {
+    const message = "No matches for 'cafe Indira Nagar'. Try searching 'cafe' or 'Indira Nagar'."
+    const empty = buildSearchDropdown([], [], { query: 'cafe Indira Nagar' })
+    expect(empty.emptyMessage).toBe(message)
+    const wrapper = factory({ model: empty, modelValue: 'cafe Indira Nagar' })
+    await wrapper.find('input').trigger('focus')
+
+    expect(wrapper.get('[data-testid="map-search-empty"]').text()).toBe(message)
+    expect(wrapper.text()).not.toContain('No places found')
     wrapper.unmount()
   })
 

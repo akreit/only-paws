@@ -1,7 +1,9 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { GooglePlaceDetails, Location, LocationType } from '~/types'
 import { debounce } from '~/utils/helpers'
+import { formatDistance } from '~/utils/formatters'
 import { getSearchResultMarkerIcon, toGoogleIcon } from '~/utils/map-markers'
+import { rankSavedPlaces, type MapSearchOrigin } from '~/utils/map-search-match'
 import {
   buildSearchDropdown,
   isSearchableQuery,
@@ -24,8 +26,10 @@ export interface UseMapSearchOptions {
 }
 
 /**
- * Map search: saved places (via the locations API) + Google suggestions, the
- * dropdown model, selection handling and the temporary search-result pin.
+ * Map search: saved places (fetched by type, ranked client-side) + Google
+ * suggestions, the dropdown model, selection handling and the temporary pin.
+ * The raw query is not sent to the locations API — exact substring search
+ * would drop fuzzy and category+neighborhood matches and hide their markers.
  */
 export function useMapSearch(options: UseMapSearchOptions) {
   const { getMap, selectedType } = options
@@ -44,21 +48,59 @@ export function useMapSearch(options: UseMapSearchOptions) {
   const loading = ref(false)
   // Query the dropdown results belong to; empty means "not searching"
   const activeSearch = ref('')
+  // Map center captured when the search ran; null if the map is not ready
+  const searchOrigin = ref<MapSearchOrigin | null>(null)
 
   let searchMarker: google.maps.Marker | null = null
   let searchRun = 0
   let selectRun = 0
 
-  const model = computed(() =>
-    buildSearchDropdown(activeSearch.value ? locations.value : [], suggestions.value)
+  const candidateLocations = computed(() => {
+    const type = selectedType.value
+    return type ? locations.value.filter((location) => location.type === type) : locations.value
+  })
+
+  const rankedMatches = computed(() =>
+    activeSearch.value
+      ? rankSavedPlaces(candidateLocations.value, activeSearch.value, searchOrigin.value)
+      : []
   )
 
-  /** Loads saved locations for the current filter/query; redraws only for the latest request. */
+  /** Saved places that should be drawn: search matches, or every place of the selected type. */
+  const matchedLocations = computed(() =>
+    activeSearch.value
+      ? rankedMatches.value.map((result) => result.location)
+      : candidateLocations.value
+  )
+
+  const model = computed(() => {
+    const distanceById: Record<string, string> = {}
+    for (const result of rankedMatches.value) {
+      if (result.distanceMeters != null) {
+        distanceById[result.location.id] = formatDistance(result.distanceMeters)
+      }
+    }
+    return buildSearchDropdown(
+      rankedMatches.value.map((result) => result.location),
+      activeSearch.value ? suggestions.value : [],
+      { query: activeSearch.value || undefined, distanceById }
+    )
+  })
+
+  function readOrigin(): MapSearchOrigin | null {
+    const center = getMap()?.getCenter?.()
+    if (!center) return null
+    const lat = center.lat()
+    const lng = center.lng()
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+    return { lat, lng }
+  }
+
+  /** Loads saved locations for the current type filter; redraws only for the latest request. */
   async function refreshLocations() {
     try {
       const result = await fetchLocations({
         type: selectedType.value || undefined,
-        search: isSearchableQuery(query.value) ? query.value.trim() : undefined,
       })
       if (result === null) return
     } catch (error) {
@@ -74,6 +116,7 @@ export function useMapSearch(options: UseMapSearchOptions) {
     if (!isSearchableQuery(text)) {
       // Cleared (or too short): restore the normal listing
       activeSearch.value = ''
+      searchOrigin.value = null
       suggestions.value = []
       loading.value = false
       resetSession()
@@ -82,6 +125,7 @@ export function useMapSearch(options: UseMapSearchOptions) {
     }
 
     activeSearch.value = text
+    searchOrigin.value = readOrigin()
     loading.value = true
 
     const [, found] = await Promise.all([refreshLocations(), fetchSuggestions(text)])
@@ -215,5 +259,6 @@ export function useMapSearch(options: UseMapSearchOptions) {
     selectPlaceId,
     dismiss,
     refreshLocations,
+    matchedLocations,
   }
 }

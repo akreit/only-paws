@@ -38,6 +38,19 @@ describe('buildSearchDropdown', () => {
     expect(buildSearchDropdown([], []).flat).toEqual([])
   })
 
+  it('suggests broader terms only when nothing matched, not when Google has hits', () => {
+    const withGoogle = buildSearchDropdown([], [suggestion('g1')], {
+      query: 'cafe Indira Nagar',
+    })
+    expect(withGoogle.emptyMessage).toBeUndefined()
+    expect(withGoogle.query).toBe('cafe Indira Nagar')
+
+    const empty = buildSearchDropdown([], [], { query: 'cafe Indira Nagar' })
+    expect(empty.emptyMessage).toBe(
+      "No matches for 'cafe Indira Nagar'. Try searching 'cafe' or 'Indira Nagar'."
+    )
+  })
+
   it('caps each group', () => {
     const saved = Array.from({ length: 8 }, (_, i) => createMockLocation({ id: `s${i}` }))
     const google = Array.from({ length: 8 }, (_, i) => suggestion(`g${i}`))

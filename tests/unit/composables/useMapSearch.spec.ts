@@ -67,6 +67,7 @@ function setup(extra: Partial<Parameters<typeof useMapSearch>[0]> = {}) {
     panTo: vi.fn(),
     setZoom: vi.fn(),
     fitBounds: vi.fn(),
+    getCenter: vi.fn(() => ({ lat: () => 12.97, lng: () => 77.64 })),
   }
   const selectedType = ref<LocationType | null>(null)
   const onLocationsUpdated = vi.fn()
@@ -124,11 +125,44 @@ describe('useMapSearch', () => {
       await vi.advanceTimersByTimeAsync(300)
 
       expect(mocks.fetchLocations).toHaveBeenCalledTimes(1)
-      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: undefined, search: 'cub' })
+      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: undefined })
       expect(mocks.fetchSuggestions).toHaveBeenCalledWith('cub')
       expect(onLocationsUpdated).toHaveBeenCalledTimes(1)
       expect(search.loading.value).toBe(false)
       expect(search.model.value.groups.map((g) => g.title)).toEqual(['Saved places', 'Google Maps'])
+    })
+
+    it('filters saved places client-side and does not send the raw query', async () => {
+      savedLocations.value = [
+        createMockLocation({
+          id: 'cafe',
+          name: 'Third Wave',
+          type: LocationType.CAFE,
+          address: '100 Feet Road, Indiranagar',
+          latitude: 12.978,
+          longitude: 77.64,
+        }),
+        createMockLocation({
+          id: 'park',
+          name: 'Local Park',
+          type: LocationType.PARK,
+          address: 'Indiranagar',
+          latitude: 12.98,
+          longitude: 77.65,
+        }),
+      ]
+      const { search, map } = setup()
+      map.getCenter.mockReturnValue({ lat: () => 12.97, lng: () => 77.64 })
+
+      search.query.value = 'cafe Indira Nagar'
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: undefined })
+      expect(search.matchedLocations.value.map((location) => location.id)).toEqual(['cafe'])
+      expect(search.model.value.flat.map((item) => item.key)).toEqual(['saved:cafe'])
+      const saved = search.model.value.flat[0]
+      expect(saved).toMatchObject({ kind: 'saved', locationType: LocationType.CAFE })
+      if (saved?.kind === 'saved') expect(saved.distanceLabel).toMatch(/\d/)
     })
 
     it('passes the selected type filter', async () => {
@@ -138,11 +172,11 @@ describe('useMapSearch', () => {
       search.query.value = 'bar'
       await vi.advanceTimersByTimeAsync(300)
 
-      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: LocationType.CAFE, search: 'bar' })
+      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: LocationType.CAFE })
     })
 
     it('clears results immediately and restores the listing for short queries', async () => {
-      savedLocations.value = [createMockLocation()]
+      savedLocations.value = [createMockLocation({ name: 'Cubbon' })]
       const { search } = setup()
       search.query.value = 'cub'
       await vi.advanceTimersByTimeAsync(300)
@@ -154,7 +188,7 @@ describe('useMapSearch', () => {
 
       mocks.fetchLocations.mockClear()
       await vi.advanceTimersByTimeAsync(300)
-      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: undefined, search: undefined })
+      expect(mocks.fetchLocations).toHaveBeenCalledWith({ type: undefined })
       expect(mocks.fetchSuggestions).toHaveBeenCalledTimes(1)
       expect(mocks.resetSession).toHaveBeenCalled()
     })
@@ -207,7 +241,6 @@ describe('useMapSearch', () => {
 
       expect(mocks.fetchLocations).toHaveBeenCalledWith({
         type: LocationType.CAFE,
-        search: undefined,
       })
       expect(onLocationsUpdated).toHaveBeenCalledTimes(1)
     })

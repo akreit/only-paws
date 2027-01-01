@@ -2,7 +2,7 @@
 
 export const MAX_DOGS_PER_OWNER = 5
 export const MAX_DOG_NAME_LENGTH = 60
-export const MAX_DOG_BREED_LENGTH = 80
+export const MAX_DOG_BREED_LENGTH = 100
 export const MIN_DOG_BIRTH_YEAR = 1995
 
 export const DOG_SEXES = ['MALE', 'FEMALE'] as const

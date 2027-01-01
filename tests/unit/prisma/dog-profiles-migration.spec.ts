@@ -60,13 +60,21 @@ describe('dog profiles migration', () => {
     expect(insertIndex).toBeGreaterThan(createIndex)
 
     const insert = statements[insertIndex]!
-    expect(insert).toContain(`'dog_' || md5("id" || ':migrated')`)
-    expect(insert).toContain(`COALESCE(NULLIF(BTRIM("dogName"), ''), 'My dog')`)
-    expect(insert).toContain(`NULLIF(BTRIM("dogBreed"), '')`)
-    expect(insert).toContain(`'NOT_SURE', 'NOT_SURE', 'NOT_SURE', 'NOT_SURE'`)
-    expect(insert).toMatch(
-      /FROM "User" WHERE NULLIF\(BTRIM\("dogName"\), ''\) IS NOT NULL OR NULLIF\(BTRIM\("dogBreed"\), ''\) IS NOT NULL$/
+    expect(insert).toContain(`'dog_' || md5(legacy."id" || ':migrated')`)
+    expect(insert).toContain(
+      'NULLIF(BTRIM("dogName", U&\'\\0009\\000A\\000B\\000C\\000D\\0020\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000\\FEFF\'), \'\') AS "dogName"'
     )
+    expect(insert).toContain(
+      'NULLIF(BTRIM("dogBreed", U&\'\\0009\\000A\\000B\\000C\\000D\\0020\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000\\FEFF\'), \'\') AS "dogBreed"'
+    )
+    expect(insert).toContain('COALESCE(legacy."dogName", \'My dog\'), legacy."dogBreed",')
+    expect(insert).toContain("'NOT_SURE', 'NOT_SURE', 'NOT_SURE', 'NOT_SURE'")
+    // Includes users marked as dog owners without a name or breed.
+    expect(
+      insert.endsWith(
+        'FROM "User" ) AS legacy WHERE legacy."dogName" IS NOT NULL OR legacy."dogBreed" IS NOT NULL OR legacy."hasDog" = true'
+      )
+    ).toBe(true)
 
     // Backward-compatible with the previous deploy: legacy columns are dropped in a follow-up migration
     expect(sql).not.toMatch(/DROP COLUMN/i)

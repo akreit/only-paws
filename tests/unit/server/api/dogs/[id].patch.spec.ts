@@ -60,6 +60,21 @@ describe('PATCH /api/dogs/[id]', () => {
     expect(result).toMatchObject({ id: 'dog-1', playStyle: 'ROUGH_WRESTLY' })
   })
 
+  it('updates a migrated dog with a 100-character breed', async () => {
+    const breed = 'a'.repeat(100)
+    mocks.prisma.dog.findUnique.mockResolvedValue({ id: 'dog-1', ownerId: 'owner-1', breed })
+    mocks.readBody.mockResolvedValue({ breed, playStyle: 'GENTLE' })
+
+    const result = await handler(createMockEvent())
+
+    expect(mocks.prisma.dog.update).toHaveBeenCalledWith({
+      where: { id: 'dog-1' },
+      data: { breed, playStyle: 'GENTLE' },
+      select: PUBLIC_DOG_SELECT,
+    })
+    expect(result).toMatchObject({ breed, playStyle: 'GENTLE' })
+  })
+
   it('sets a fact back to NOT_SURE when null is sent', async () => {
     mocks.readBody.mockResolvedValue({ meetingNewDogs: null, sex: null })
     await handler(createMockEvent())
@@ -108,6 +123,7 @@ describe('PATCH /api/dogs/[id]', () => {
 
   it.each([
     ['blank name', { name: ' ' }],
+    ['breed over 100', { breed: 'a'.repeat(101) }],
     ['bad size', { size: 'TINY' }],
     ['bad birth year', { birthYear: 1990 }],
     ['bad fact', { getsAlongWith: 'CATS' }],

@@ -39,13 +39,17 @@ describe('validateDogName', () => {
 })
 
 describe('validateDogBreed', () => {
-  it('is optional free text up to 80 characters', () => {
+  it('is optional free text up to 100 characters', () => {
     expect(validateDogBreed(undefined)).toEqual({ ok: true, value: null })
     expect(validateDogBreed(null)).toEqual({ ok: true, value: null })
     expect(validateDogBreed('   ')).toEqual({ ok: true, value: null })
     expect(validateDogBreed(' Mixed / indie ')).toEqual({ ok: true, value: 'Mixed / indie' })
-    expect(validateDogBreed('a'.repeat(80))).toMatchObject({ ok: true })
-    expect(validateDogBreed('a'.repeat(81))).toMatchObject({ ok: false })
+    expect(validateDogBreed('a'.repeat(81))).toEqual({ ok: true, value: 'a'.repeat(81) })
+    expect(validateDogBreed('a'.repeat(100))).toEqual({ ok: true, value: 'a'.repeat(100) })
+    expect(validateDogBreed('a'.repeat(101))).toEqual({
+      ok: false,
+      error: 'Breed must be at most 100 characters',
+    })
     expect(validateDogBreed(42)).toMatchObject({ ok: false })
   })
 })

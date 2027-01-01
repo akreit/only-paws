@@ -164,7 +164,7 @@ describe('POST /api/dogs', () => {
   it.each([
     ['missing name', { name: '   ' }, 'name is required'],
     ['name over 60', { name: 'a'.repeat(61) }, '60'],
-    ['breed over 80', { breed: 'a'.repeat(81) }, '80'],
+    ['breed over 100', { breed: 'a'.repeat(101) }, '100'],
     ['bad sex', { sex: 'BOY' }, 'Sex'],
     ['bad size', { size: 'XL' }, 'Size'],
     ['birth year before 1995', { birthYear: 1994 }, 'Birth year'],

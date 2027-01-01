@@ -58,19 +58,31 @@ INSERT INTO "Dog" (
     "updatedAt"
 )
 SELECT
-    'dog_' || md5("id" || ':migrated'),
-    "id",
-    COALESCE(NULLIF(BTRIM("dogName"), ''), 'My dog'),
-    NULLIF(BTRIM("dogBreed"), ''),
+    'dog_' || md5(legacy."id" || ':migrated'),
+    legacy."id",
+    COALESCE(legacy."dogName", 'My dog'),
+    legacy."dogBreed",
     'NOT_SURE',
     'NOT_SURE',
     'NOT_SURE',
     'NOT_SURE',
-    "createdAt",
-    "updatedAt"
-FROM "User"
-WHERE NULLIF(BTRIM("dogName"), '') IS NOT NULL
-   OR NULLIF(BTRIM("dogBreed"), '') IS NOT NULL;
+    legacy."createdAt",
+    legacy."updatedAt"
+FROM (
+    -- Trim the same whitespace as JavaScript's trim(); default BTRIM removes only spaces.
+    SELECT
+        "id",
+        NULLIF(BTRIM("dogName", U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF'), '') AS "dogName",
+        NULLIF(BTRIM("dogBreed", U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF'), '') AS "dogBreed",
+        "hasDog",
+        "createdAt",
+        "updatedAt"
+    FROM "User"
+) AS legacy
+-- Keep every user who has legacy dog details or is marked as a dog owner.
+WHERE legacy."dogName" IS NOT NULL
+   OR legacy."dogBreed" IS NOT NULL
+   OR legacy."hasDog" = true;
 
 -- Legacy columns ("dogName", "dogBreed", "hasDog") are intentionally kept in this migration
 -- so the previous deploy keeps serving during rollout and shared-DB previews don't break.

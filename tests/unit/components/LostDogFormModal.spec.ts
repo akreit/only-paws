@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, watch } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import LostDogFormModal from '~/components/lost/LostDogFormModal.vue'
-import { toOwnerLostDogPost } from '#shared/utils/lost-dogs'
+import { toOwnerLostDogPost, validateLostDogArea } from '#shared/utils/lost-dogs'
 import { createMockLostDogPost } from '../../fixtures/factories'
 
 const createPost = vi.fn()
@@ -121,6 +121,45 @@ describe('LostDogFormModal', () => {
     )
     expect(wrapper.emitted('saved')?.[0][0]).toMatchObject({ id: 'new-1' })
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
+  it('falls back to a valid area label when the derived one looks like an address', async () => {
+    reverseGeocodeArea.mockResolvedValue('12 Main Street, Old Town, Springfield')
+    const wrapper = mountModal()
+    await flushPromises()
+
+    const area = wrapper.find('[data-testid="lost-dog-area"]').text()
+    expect(area).toContain('Near the pinned area (10.000, 20.000)')
+    expect(area).not.toContain('12 Main Street')
+
+    await wrapper.find('#lost-dog-name').setValue('Biscuit')
+    await uploadPhoto(wrapper)
+    await wrapper.find('#lost-dog-phone').setValue('+44 20 7946 0958')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const submitted = createPost.mock.calls[0]?.[0].areaLabel
+    expect(submitted).toBe('the pinned area (10.000, 20.000)')
+    expect(validateLostDogArea(submitted, 10, 20)).toEqual({ ok: true, value: submitted })
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('falls back to the coordinates label when no part of the derived label is valid', async () => {
+    reverseGeocodeArea.mockResolvedValue('12 Main Street, 10997')
+    const wrapper = mountModal()
+    await flushPromises()
+
+    await wrapper.find('#lost-dog-name').setValue('Biscuit')
+    await uploadPhoto(wrapper)
+    await wrapper.find('#lost-dog-phone').setValue('+44 20 7946 0958')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const label = 'the pinned area (10.000, 20.000)'
+    expect(wrapper.find('[data-testid="lost-dog-area"]').text()).toContain(`Near ${label}`)
+    expect(createPost).toHaveBeenCalledWith(expect.objectContaining({ areaLabel: label }))
+    expect(validateLostDogArea(label, 10, 20).ok).toBe(true)
   })
 
   it('edits an existing post from the owner copy', async () => {

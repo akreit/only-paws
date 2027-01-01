@@ -173,6 +173,7 @@ import {
   MAX_LOST_DOG_DESCRIPTION_LENGTH,
   MAX_LOST_DOG_PHOTOS,
   normalizePhoneNumber,
+  validateLostDogArea,
   validateLostDogDescription,
   validateLostDogLastSeenAt,
   validateLostDogName,
@@ -231,12 +232,20 @@ function toLocalInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/** The derived label isn't editable, so replace one the server would reject. */
+function safeAreaLabel(label: string | null | undefined, lat: number, lng: number): string {
+  const value = label ?? ''
+  if (validateLostDogArea(value, lat, lng).ok) return value
+  const fallback = validateLostDogArea('', lat, lng)
+  return fallback.ok ? fallback.value : ''
+}
+
 function resetForm() {
   const post = props.post
   dogName.value = post?.dogName ?? ''
   photoUrls.value = post ? [...post.photoUrls] : []
   position.value = post ? { lat: post.latitude, lng: post.longitude } : null
-  areaLabel.value = post?.areaLabel ?? ''
+  areaLabel.value = post ? safeAreaLabel(post.areaLabel, post.latitude, post.longitude) : ''
   lastSeenLocal.value = toLocalInputValue(post ? new Date(post.lastSeenAt) : new Date())
   description.value = post?.description ?? ''
   contactPhone.value = post?.contactPhone ?? ''
@@ -268,7 +277,7 @@ async function setPosition(next: { lat: number; lng: number }) {
   resolvingArea.value = true
   const label = await reverseGeocodeArea(next.lat, next.lng)
   if (requestId !== areaRequestId) return
-  areaLabel.value = label ?? ''
+  areaLabel.value = safeAreaLabel(label, next.lat, next.lng)
   resolvingArea.value = false
 }
 

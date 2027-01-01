@@ -151,13 +151,12 @@
                     Open to meeting
                   </span>
                 </div>
-                <p v-if="person.hasDog" class="mt-1 text-sm text-gray-600">
-                  🐶 {{ person.dogName || 'Dog'
-                  }}<span v-if="person.dogBreed"> · {{ person.dogBreed }}</span>
+                <p v-if="areaFor(person)" class="mt-1 text-sm text-gray-600">
+                  📍 {{ areaFor(person) }}
                 </p>
-                <p v-if="areaFor(person)" class="text-sm text-gray-600">📍 {{ areaFor(person) }}</p>
               </div>
             </div>
+            <DogCardList :dogs="person.dogs" compact class="mt-3" />
             <p
               v-if="person.bio"
               class="mt-3 line-clamp-3 whitespace-pre-line text-sm text-gray-700"
@@ -200,6 +199,7 @@ import Button from '~/components/ui/Button.vue'
 import Input from '~/components/ui/Input.vue'
 import Select from '~/components/ui/Select.vue'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
+import DogCardList from '~/components/dogs/DogCardList.vue'
 
 const { isSignedIn, isLoaded } = useAuth()
 

@@ -109,6 +109,6 @@ export default defineEventHandler(async (event) => {
   const { pairKey: _pairKey, ...safe } = created
   return {
     ...safe,
-    otherUser: recipient,
+    otherUser: toPeopleCard(recipient),
   }
 })

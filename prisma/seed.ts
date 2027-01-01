@@ -25,14 +25,40 @@ async function main() {
       username: 'TestUser',
       bio: 'Coffee, long walks and a very good boy 🐶☕',
       homeCity: 'Bangalore',
-      hasDog: true,
-      dogName: 'Biscuit',
-      dogBreed: 'Indian Pariah Dog',
       lookingFor: ['FRIENDS', 'PLAYDATES', 'PLACES'],
     },
   })
 
-  console.log('✅ Created test user')
+  // Replace the test user's dogs so re-running the seed doesn't duplicate them
+  await prisma.dog.deleteMany({ where: { ownerId: testUser.id } })
+  await prisma.dog.createMany({
+    data: [
+      {
+        ownerId: testUser.id,
+        name: 'Biscuit',
+        breed: 'Indian Pariah Dog',
+        sex: 'MALE',
+        size: 'MEDIUM',
+        birthYear: 2020,
+        getsAlongWith: 'BOTH',
+        fineWithSizes: 'BOTH',
+        playStyle: 'ROUGH_WRESTLY',
+        meetingNewDogs: 'EASYGOING',
+      },
+      {
+        ownerId: testUser.id,
+        name: 'Coco',
+        breed: 'Beagle',
+        sex: 'FEMALE',
+        size: 'SMALL',
+        getsAlongWith: 'FEMALES',
+        playStyle: 'GENTLE',
+        meetingNewDogs: 'NEEDS_SLOW_INTRO',
+      },
+    ],
+  })
+
+  console.log('✅ Created test user and dogs')
 
   // Create sample locations
   const locations = [

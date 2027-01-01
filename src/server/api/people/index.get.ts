@@ -46,9 +46,10 @@ export default defineEventHandler(async (event) => {
       { homeCity: { contains: area, mode: 'insensitive' } },
     ]
   }
-  if (breed) where.dogBreed = { contains: breed, mode: 'insensitive' }
   if (lookingFor.length > 0) where.lookingFor = { hasSome: lookingFor }
-  if (hasDog) where.hasDog = true
+  // A breed match already implies having a dog
+  if (breed) where.dogs = { some: { breed: { contains: breed, mode: 'insensitive' } } }
+  else if (hasDog) where.dogs = { some: {} }
 
   const candidates = await withDatabaseErrorHandling(() =>
     prisma.user.findMany({
@@ -77,7 +78,7 @@ export default defineEventHandler(async (event) => {
   const start = (page - 1) * pageSize
   return {
     people: ranked.slice(start, start + pageSize).map(({ person, km }) => ({
-      ...person,
+      ...toPeopleCard(person),
       distanceLabel: bucketDistance(km),
     })),
     page,

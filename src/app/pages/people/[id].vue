@@ -57,12 +57,15 @@
             </span>
           </div>
 
-          <p v-if="person.hasDog" class="mt-2 text-gray-700">
-            🐶 {{ person.dogName || 'Dog'
-            }}<span v-if="person.dogBreed"> · {{ person.dogBreed }}</span>
-          </p>
-          <p v-if="areaText" class="mt-1 text-gray-600">📍 {{ areaText }}</p>
+          <p v-if="areaText" class="mt-2 text-gray-600">📍 {{ areaText }}</p>
         </div>
+      </div>
+
+      <div v-if="person.dogs?.length" data-testid="person-dogs">
+        <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {{ person.dogs.length === 1 ? 'Dog' : 'Dogs' }}
+        </h2>
+        <DogCardList :dogs="person.dogs" />
       </div>
 
       <p v-if="person.bio" class="whitespace-pre-line text-gray-700">{{ person.bio }}</p>
@@ -203,6 +206,7 @@ import type { ChatRequestAction, ChatRequestItem, PeopleCardUser } from '~/types
 import { LOOKING_FOR_LABELS } from '~/types'
 import Button from '~/components/ui/Button.vue'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
+import DogCardList from '~/components/dogs/DogCardList.vue'
 import { useDiscoverablePrompt } from '~/composables/useDiscoverablePrompt'
 
 function instagramHref(handle: string) {

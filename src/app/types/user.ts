@@ -1,4 +1,5 @@
 import { LOOKING_FOR_VALUES } from '../../../shared/utils/people'
+import type { DogProfile } from './dog'
 
 export { LOOKING_FOR_VALUES }
 
@@ -20,9 +21,10 @@ export interface User {
   avatarUrl?: string
   homeCity?: string | null
   neighborhood?: string | null
+  /** Derived on the server: the user has at least one dog */
   hasDog?: boolean
-  dogName?: string | null
-  dogBreed?: string | null
+  /** Oldest first */
+  dogs?: DogProfile[]
   lookingFor?: LookingFor[]
   instagramHandle?: string | null
   profilePhotoUrl?: string | null
@@ -48,8 +50,7 @@ export type PeopleCardUser = PublicUser &
     | 'homeCity'
     | 'neighborhood'
     | 'hasDog'
-    | 'dogName'
-    | 'dogBreed'
+    | 'dogs'
     | 'lookingFor'
     | 'discoverable'
     | 'instagramHandle'
@@ -61,9 +62,6 @@ export interface UpdateUserInput {
   avatarUrl?: string
   homeCity?: string | null
   neighborhood?: string | null
-  hasDog?: boolean
-  dogName?: string | null
-  dogBreed?: string | null
   lookingFor?: LookingFor[]
 }
 
@@ -72,9 +70,6 @@ export interface ProfileUpdateInput {
   bio?: string | null
   homeCity?: string | null
   neighborhood?: string | null
-  hasDog?: boolean
-  dogName?: string | null
-  dogBreed?: string | null
   lookingFor?: LookingFor[]
   instagramHandle?: string | null
 }

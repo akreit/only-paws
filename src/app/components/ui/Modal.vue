@@ -6,13 +6,18 @@
         class="fixed inset-0 z-50 overflow-y-auto"
         @click.self="handleBackdropClick"
       >
-        <div class="flex min-h-screen items-center justify-center p-4">
+        <div
+          :class="['flex min-h-screen items-center justify-center', dense ? 'p-2 sm:p-4' : 'p-4']"
+        >
           <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" />
 
           <div :class="modalClasses" role="dialog" aria-modal="true" @click.stop>
             <div
               v-if="title || $slots.header"
-              class="flex items-center justify-between border-b border-gray-200 p-6"
+              :class="[
+                'flex items-center justify-between border-b border-gray-200',
+                dense ? 'px-4 py-3 sm:p-6' : 'p-6',
+              ]"
             >
               <slot name="header">
                 <h3 class="text-xl font-semibold text-gray-900">{{ title }}</h3>
@@ -34,11 +39,17 @@
               </button>
             </div>
 
-            <div class="p-6">
+            <div :class="dense ? 'p-4 sm:p-6' : 'p-6'">
               <slot />
             </div>
 
-            <div v-if="$slots.footer" class="flex justify-end gap-3 border-t border-gray-200 p-6">
+            <div
+              v-if="$slots.footer"
+              :class="[
+                'flex justify-end gap-3 border-t border-gray-200',
+                dense ? 'px-4 py-3 sm:p-6' : 'p-6',
+              ]"
+            >
               <slot name="footer" />
             </div>
           </div>
@@ -55,6 +66,8 @@ import type { ModalProps } from '~/types'
 interface Props extends ModalProps {
   closable?: boolean
   closeOnBackdrop?: boolean
+  /** Tighter padding on small screens, for forms that should fit on one mobile screen */
+  dense?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -62,6 +75,7 @@ const props = withDefaults(defineProps<Props>(), {
   closable: true,
   title: undefined,
   closeOnBackdrop: true,
+  dense: false,
 })
 
 const emit = defineEmits<{

@@ -31,10 +31,29 @@ export function createMockUser(overrides = {}) {
     username: 'testuser',
     bio: 'Test user bio',
     avatarUrl: 'https://example.com/avatar.jpg',
+    dogs: [],
     createdAt: new Date('2024-01-01'),
     updatedAt: new Date('2024-01-01'),
     ...overrides,
   }
+}
+
+/** A dog as returned with PUBLIC_DOG_SELECT (what the API sends to clients). */
+export function createMockDog(overrides = {}) {
+  return {
+    id: 'test-dog-1',
+    name: 'Bruno',
+    photoUrl: null,
+    breed: 'Indie',
+    sex: 'MALE',
+    size: 'LARGE',
+    birthYear: 2020,
+    getsAlongWith: 'NOT_SURE',
+    fineWithSizes: 'NOT_SURE',
+    playStyle: 'NOT_SURE',
+    meetingNewDogs: 'NOT_SURE',
+    ...overrides,
+  } as const
 }
 
 export function createMockReview(overrides = {}) {

@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
   const dbUser = await prisma.user.findUnique({
     where: { id },
     include: {
+      ...CURRENT_USER_INCLUDE,
       locations: {
         include: LOCATION_LIST_INCLUDE,
         orderBy: { createdAt: 'desc' },

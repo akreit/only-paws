@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent } from '../../../../helpers/server'
+import { CURRENT_USER_INCLUDE } from '#server/utils/user'
 
 const { getUser } = vi.hoisted(() => ({ getUser: vi.fn() }))
 
@@ -58,7 +59,16 @@ describe('POST /api/users/sync', () => {
         username: 'me',
         avatarUrl: 'http://img',
       },
+      include: CURRENT_USER_INCLUDE,
     })
+    expect(result).toMatchObject({ hasDog: false, dogs: [] })
+  })
+
+  it("returns the user's dogs and derives hasDog from them", async () => {
+    mocks.prisma.user.upsert.mockResolvedValue({ id: 'u1', dogs: [{ id: 'd1', name: 'Bruno' }] })
+
+    const result = await handler(createMockEvent())
+    expect(result).toMatchObject({ hasDog: true, dogs: [{ id: 'd1', name: 'Bruno' }] })
   })
 
   it('ignores a malicious request body', async () => {

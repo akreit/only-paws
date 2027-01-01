@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { USER_DOGS_QUERY } from './public-user'
 
 /**
  * Requires an authenticated Clerk user and returns the matching database user,
@@ -27,6 +28,9 @@ export async function getOptionalDbUser(event: H3Event) {
   return withDatabaseErrorHandling(() => prisma.user.findUnique({ where: { clerkUserId } }))
 }
 
+/** Include for any user row passed to `toCurrentUser`, so responses carry the user's dogs. */
+export const CURRENT_USER_INCLUDE = { dogs: USER_DOGS_QUERY } as const
+
 type CurrentUserSource = {
   id: string
   clerkUserId: string
@@ -36,9 +40,8 @@ type CurrentUserSource = {
   avatarUrl: string | null
   homeCity: string | null
   neighborhood?: string | null
-  hasDog: boolean
-  dogName: string | null
-  dogBreed: string | null
+  /** Loaded with `CURRENT_USER_INCLUDE` (public dog fields, oldest first) */
+  dogs: unknown[]
   lookingFor: string[]
   createdAt: Date
   updatedAt: Date
@@ -53,7 +56,7 @@ type CurrentUserSource = {
 }
 
 /** The signed-in user's own profile (includes email/clerkUserId, so never return it publicly). */
-export function toCurrentUser(user: CurrentUserSource) {
+export function toCurrentUser<T extends CurrentUserSource>(user: T) {
   return {
     id: user.id,
     clerkUserId: user.clerkUserId,
@@ -63,9 +66,8 @@ export function toCurrentUser(user: CurrentUserSource) {
     avatarUrl: user.avatarUrl,
     homeCity: user.homeCity,
     neighborhood: user.neighborhood ?? null,
-    hasDog: user.hasDog,
-    dogName: user.dogName,
-    dogBreed: user.dogBreed,
+    hasDog: (user.dogs?.length ?? 0) > 0,
+    dogs: user.dogs ?? [],
     lookingFor: user.lookingFor,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,

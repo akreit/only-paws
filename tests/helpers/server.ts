@@ -1,6 +1,11 @@
 import { vi } from 'vitest'
 import { withDatabaseErrorHandling } from '../../src/server/utils/database'
-import { getOptionalDbUser, requireDbUser, toCurrentUser } from '../../src/server/utils/user'
+import {
+  CURRENT_USER_INCLUDE,
+  getOptionalDbUser,
+  requireDbUser,
+  toCurrentUser,
+} from '../../src/server/utils/user'
 import {
   CHECK_IN_SUMMARY_SELECT,
   LOCATION_DETAIL_INCLUDE,
@@ -12,7 +17,15 @@ import {
   enforcePeopleSearchLimit,
   throwRateLimited,
 } from '../../src/server/utils/people-rate-limit'
-import { PEOPLE_CARD_SELECT, PUBLIC_USER_SELECT } from '../../src/server/utils/public-user'
+import {
+  PEOPLE_CARD_SELECT,
+  PUBLIC_DOG_SELECT,
+  PUBLIC_USER_SELECT,
+  USER_DOGS_QUERY,
+  toPeopleCard,
+} from '../../src/server/utils/public-user'
+import { ownedCloudinaryPhoto } from '../../src/server/utils/cloudinary'
+import { assertDogCapacity, parseDogInput, requireOwnedDog } from '../../src/server/utils/dogs'
 import { parseDealbreakerFields, parseLocationUpdate } from '../../src/server/utils/location-update'
 import { parseReviewUpdate } from '../../src/server/utils/review-update'
 import {
@@ -80,6 +93,13 @@ export function setupServerMocks() {
       update: vi.fn(),
       count: vi.fn(),
     },
+    dog: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
+    },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   }
@@ -92,6 +112,7 @@ export function setupServerMocks() {
   const getRouterParam = vi.fn()
   const createError = vi.fn(makeError)
   const setResponseHeader = vi.fn()
+  const setResponseStatus = vi.fn()
   const defineEventHandler = vi.fn((handler: (...args: unknown[]) => unknown) => handler)
 
   vi.stubGlobal('prisma', prisma)
@@ -103,6 +124,7 @@ export function setupServerMocks() {
   vi.stubGlobal('getRouterParam', getRouterParam)
   vi.stubGlobal('createError', createError)
   vi.stubGlobal('setResponseHeader', setResponseHeader)
+  vi.stubGlobal('setResponseStatus', setResponseStatus)
   vi.stubGlobal('defineEventHandler', defineEventHandler)
   vi.stubGlobal('withDatabaseErrorHandling', withDatabaseErrorHandling)
   // Real implementation, driven by the mocked requireAuth/prisma
@@ -111,8 +133,16 @@ export function setupServerMocks() {
   vi.stubGlobal('enforcePeopleSearchLimit', enforcePeopleSearchLimit)
   vi.stubGlobal('throwRateLimited', throwRateLimited)
   vi.stubGlobal('toCurrentUser', toCurrentUser)
+  vi.stubGlobal('CURRENT_USER_INCLUDE', CURRENT_USER_INCLUDE)
   vi.stubGlobal('PUBLIC_USER_SELECT', PUBLIC_USER_SELECT)
   vi.stubGlobal('PEOPLE_CARD_SELECT', PEOPLE_CARD_SELECT)
+  vi.stubGlobal('PUBLIC_DOG_SELECT', PUBLIC_DOG_SELECT)
+  vi.stubGlobal('USER_DOGS_QUERY', USER_DOGS_QUERY)
+  vi.stubGlobal('toPeopleCard', toPeopleCard)
+  vi.stubGlobal('ownedCloudinaryPhoto', ownedCloudinaryPhoto)
+  vi.stubGlobal('parseDogInput', parseDogInput)
+  vi.stubGlobal('assertDogCapacity', assertDogCapacity)
+  vi.stubGlobal('requireOwnedDog', requireOwnedDog)
   vi.stubGlobal('CHECK_IN_SUMMARY_SELECT', CHECK_IN_SUMMARY_SELECT)
   vi.stubGlobal('LOCATION_LIST_INCLUDE', LOCATION_LIST_INCLUDE)
   vi.stubGlobal('LOCATION_DETAIL_INCLUDE', LOCATION_DETAIL_INCLUDE)
@@ -138,6 +168,7 @@ export function setupServerMocks() {
     getRouterParam,
     createError,
     setResponseHeader,
+    setResponseStatus,
     defineEventHandler,
   }
 }

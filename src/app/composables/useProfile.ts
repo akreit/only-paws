@@ -117,6 +117,7 @@ export function useProfile() {
     loading,
     saving,
     photoSaving,
+    uploadToCloudinary,
     uploadProfilePhoto,
     removeProfilePhoto,
     profile: computed(() => userStore.user),

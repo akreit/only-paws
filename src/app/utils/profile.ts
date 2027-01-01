@@ -8,8 +8,6 @@ export const PROFILE_LIMITS = {
   bio: 500,
   homeCity: 100,
   neighborhood: 100,
-  dogName: 50,
-  dogBreed: 100,
 } as const
 
 export interface ProfileFieldError {
@@ -28,7 +26,7 @@ export function countCharacters(value: string): number {
   return Array.from(value).length
 }
 
-const TEXT_FIELDS = ['bio', 'homeCity', 'neighborhood', 'dogName', 'dogBreed'] as const
+const TEXT_FIELDS = ['bio', 'homeCity', 'neighborhood'] as const
 
 export function validateProfileUpdate(input: unknown): ProfileValidationResult {
   const errors: ProfileFieldError[] = []
@@ -74,14 +72,6 @@ export function validateProfileUpdate(input: unknown): ProfileValidationResult {
     }
   }
 
-  if (body.hasDog !== undefined) {
-    if (typeof body.hasDog === 'boolean') {
-      data.hasDog = body.hasDog
-    } else {
-      errors.push({ field: 'hasDog', message: 'hasDog must be a boolean' })
-    }
-  }
-
   if (body.lookingFor !== undefined) {
     const value = body.lookingFor
     if (!Array.isArray(value)) {
@@ -94,12 +84,6 @@ export function validateProfileUpdate(input: unknown): ProfileValidationResult {
     } else {
       data.lookingFor = [...new Set(value as LookingFor[])]
     }
-  }
-
-  // Dog details only make sense when the user has a dog
-  if (data.hasDog === false) {
-    data.dogName = null
-    data.dogBreed = null
   }
 
   return { valid: errors.length === 0, data, errors }

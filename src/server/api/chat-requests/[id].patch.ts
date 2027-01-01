@@ -75,7 +75,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Chat request not found' })
   }
 
-  const { instagramHandle, ...senderCard } = existing.sender
+  const { instagramHandle, ...sender } = existing.sender
+  const senderCard = toPeopleCard(sender)
   const { pairKey: _pairKey, ...safe } = updated
   return {
     ...safe,

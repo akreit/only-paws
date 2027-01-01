@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent } from '../../../../helpers/server'
 import { createMockUser } from '../../../../fixtures/factories'
+import { CURRENT_USER_INCLUDE } from '#server/utils/user'
 
 const mocks = setupServerMocks()
 
@@ -74,6 +75,7 @@ describe('PUT /api/users/profile-photo', () => {
     expect(mocks.prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: { profilePhotoUrl: URL_OK, profilePhotoPublicId: PUBLIC_ID },
+      include: CURRENT_USER_INCLUDE,
     })
     expect(result).toMatchObject({ profilePhotoUrl: URL_OK, profilePhotoPublicId: PUBLIC_ID })
   })
@@ -90,6 +92,7 @@ describe('PUT /api/users/profile-photo', () => {
         profilePhotoUrl: `https://res.cloudinary.com/demo/image/upload/${PUBLIC_ID}.jpg`,
         profilePhotoPublicId: PUBLIC_ID,
       },
+      include: CURRENT_USER_INCLUDE,
     })
   })
 })
@@ -113,6 +116,7 @@ describe('DELETE /api/users/profile-photo', () => {
     expect(mocks.prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: { profilePhotoUrl: null, profilePhotoPublicId: null },
+      include: CURRENT_USER_INCLUDE,
     })
     expect(result).toMatchObject({ profilePhotoUrl: null, profilePhotoPublicId: null })
   })

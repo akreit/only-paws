@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent, makeError } from '../../../../helpers/server'
+import { createMockDog } from '../../../../fixtures/factories'
 
 const mocks = setupServerMocks()
 
 const handler = (await import('#server/api/people/index.get')).default
+const { PEOPLE_CARD_SELECT } = await import('#server/utils/public-user')
 
 const me = {
   id: 'me',
@@ -21,9 +23,7 @@ function candidate(id: string, lat: number, lng: number, lookingFor: string[] = 
     avatarUrl: null,
     bio: null,
     homeCity: 'Berlin',
-    hasDog: true,
-    dogName: 'Rex',
-    dogBreed: 'Beagle',
+    dogs: [createMockDog({ name: 'Rex', breed: 'Beagle' })],
     lookingFor,
     approxLatitude: lat,
     approxLongitude: lng,
@@ -137,10 +137,12 @@ describe('GET /api/people', () => {
     expect(args.where).toMatchObject({
       discoverable: true,
       id: { not: 'me' },
-      dogBreed: { contains: 'beagle', mode: 'insensitive' },
+      // A breed match implies having a dog, so it replaces the hasDog filter
+      dogs: { some: { breed: { contains: 'beagle', mode: 'insensitive' } } },
       lookingFor: { hasSome: ['FRIENDS', 'PLAYDATES'] },
-      hasDog: true,
     })
+    expect(args.where).not.toHaveProperty('hasDog')
+    expect(args.where).not.toHaveProperty('dogBreed')
     expect(args.where.approxLatitude).toEqual({
       gte: expect.any(Number),
       lte: expect.any(Number),
@@ -153,14 +155,20 @@ describe('GET /api/people', () => {
     expect(args.select).toMatchObject({ id: true, approxLatitude: true })
     expect(args.select).not.toHaveProperty('email')
     expect(args.select).not.toHaveProperty('clerkUserId')
+    expect(args.select.dogs).toEqual(PEOPLE_CARD_SELECT.dogs)
+  })
+
+  it('filters on having at least one dog when hasDog is set without a breed', async () => {
+    await call({ hasDog: 'true' })
+    const { where } = mocks.prisma.user.findMany.mock.calls[0]![0]
+    expect(where.dogs).toEqual({ some: {} })
   })
 
   it('omits optional filters when not requested', async () => {
     await call()
     const { where } = mocks.prisma.user.findMany.mock.calls[0]![0]
-    expect(where).not.toHaveProperty('dogBreed')
+    expect(where).not.toHaveProperty('dogs')
     expect(where).not.toHaveProperty('lookingFor')
-    expect(where).not.toHaveProperty('hasDog')
   })
 
   it('never returns coordinates or exact distances', async () => {
@@ -173,8 +181,7 @@ describe('GET /api/people', () => {
         'avatarUrl',
         'bio',
         'distanceLabel',
-        'dogBreed',
-        'dogName',
+        'dogs',
         'hasDog',
         'homeCity',
         'id',
@@ -183,6 +190,8 @@ describe('GET /api/people', () => {
       ].sort()
     )
     expect(result.people[0]!.distanceLabel).toBe('~2 km')
+    expect(result.people[0]!.hasDog).toBe(true)
+    expect(result.people[0]!.dogs).toEqual([createMockDog({ name: 'Rex', breed: 'Beagle' })])
   })
 
   it('filters outside the radius, sorts by distance bucket then shared tags, and paginates', async () => {

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent } from '../../../../helpers/server'
-import { createMockUser } from '../../../../fixtures/factories'
+import { createMockDog, createMockUser } from '../../../../fixtures/factories'
 import { LOCATION_LIST_INCLUDE } from '../../../../../src/server/utils/location'
+import { USER_DOGS_QUERY } from '../../../../../src/server/utils/public-user'
 
 const mocks = setupServerMocks()
 
@@ -58,6 +59,7 @@ describe('GET /api/users/profile', () => {
       expect.objectContaining({
         include: expect.objectContaining({
           locations: { include: LOCATION_LIST_INCLUDE, orderBy: { createdAt: 'desc' } },
+          dogs: USER_DOGS_QUERY,
         }),
       })
     )
@@ -72,9 +74,7 @@ describe('GET /api/users/profile', () => {
     mocks.prisma.user.findUnique.mockResolvedValue({
       ...createMockUser(),
       homeCity: 'Berlin',
-      hasDog: true,
-      dogName: 'Rex',
-      dogBreed: 'Beagle',
+      dogs: [createMockDog({ name: 'Rex', breed: 'Beagle' })],
       lookingFor: ['FRIENDS'],
       locations: [
         { id: 'l1', reviews: [{ rating: 4 }, { rating: 2 }] },
@@ -91,10 +91,10 @@ describe('GET /api/users/profile', () => {
     expect(result.user).toMatchObject({
       homeCity: 'Berlin',
       hasDog: true,
-      dogName: 'Rex',
-      dogBreed: 'Beagle',
+      dogs: [{ name: 'Rex', breed: 'Beagle' }],
       lookingFor: ['FRIENDS'],
     })
+    expect(result.user).not.toHaveProperty('dogName')
     expect(result.locations.map((l) => l.averageRating)).toEqual([3, 0])
   })
 

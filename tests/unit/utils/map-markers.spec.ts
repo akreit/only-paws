@@ -2,12 +2,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { LocationType } from '~/types'
 import { LOCATION_TYPE_COLORS } from '~/utils/constants'
 import {
+  LOST_DOG_MARKER_COLOR,
   MARKER_ANCHOR,
   MARKER_HEIGHT,
   MARKER_WIDTH,
   OUTLINE_WIDTH,
   PIN_BOUNDS,
   buildMarkerSvg,
+  getLostDogMarkerIcon,
   getMarkerIcon,
   resolveMarkerType,
 } from '~/utils/map-markers'
@@ -90,7 +92,7 @@ describe('getSearchResultMarkerIcon', () => {
 
     expect(icon.url.startsWith('data:image/svg+xml')).toBe(true)
     expect(icon.size).toEqual(getMarkerIcon('PARK').size)
-    expect(icon.anchor).toEqual(getMarkerIcon('PARK').anchor)
+    expect(icon.anchor).toEqual(MARKER_ANCHOR)
     expect(icon.url).not.toBe(getMarkerIcon('OTHER').url)
   })
 })
@@ -112,5 +114,17 @@ describe('toGoogleIcon', () => {
     expect(Size).toHaveBeenCalledWith(MARKER_WIDTH, MARKER_HEIGHT)
     expect(Point).toHaveBeenCalledWith(MARKER_ANCHOR.x, MARKER_ANCHOR.y)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('getLostDogMarkerIcon', () => {
+  it('is a distinct red pin with an amber halo', () => {
+    const icon = getLostDogMarkerIcon()
+    const svg = decode(icon.url)
+
+    expect(icon.color).toBe(LOST_DOG_MARKER_COLOR)
+    expect(svg).toContain('stroke="#F59E0B"')
+    expect(icon.anchor).toEqual(MARKER_ANCHOR)
+    expect(icon.url).not.toBe(getMarkerIcon(LocationType.VETERINARIAN).url)
   })
 })

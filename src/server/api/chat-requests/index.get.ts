@@ -30,11 +30,11 @@ export default defineEventHandler(async (event) => {
   return {
     incoming: incomingRows.map(({ sender, ...req }) => ({
       ...req,
-      otherUser: sender,
+      otherUser: toPeopleCard(sender),
     })),
     outgoing: outgoingRows.map(({ recipient, ...req }) => ({
       ...req,
-      otherUser: recipient,
+      otherUser: toPeopleCard(recipient),
     })),
   }
 })

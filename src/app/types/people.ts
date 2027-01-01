@@ -1,4 +1,5 @@
 import type { LookingFor, PeopleCardUser } from './user'
+import type { DogProfile } from './dog'
 import type { ChatRequestAction, ChatRequestStatus } from '../../../shared/utils/chat-requests'
 
 export type { ChatRequestAction, ChatRequestStatus }
@@ -7,6 +8,8 @@ export interface PublicPerson extends PeopleCardUser {
   /** Bucketed distance such as "~3 km"; never precise */
   distanceLabel: string
   lookingFor: LookingFor[]
+  /** Visible only because the owner is discoverable; oldest first */
+  dogs: DogProfile[]
 }
 
 export interface PeopleFilters {

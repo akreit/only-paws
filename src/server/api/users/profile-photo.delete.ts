@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
   const dbUser = await prisma.user.update({
     where: { id: existing.id },
     data: { profilePhotoUrl: null, profilePhotoPublicId: null },
+    include: CURRENT_USER_INCLUDE,
   })
 
   return toCurrentUser(dbUser)

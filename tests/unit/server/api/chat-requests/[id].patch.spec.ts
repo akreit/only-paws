@@ -11,7 +11,7 @@ const pendingRequest = {
   recipientId: 'me',
   message: 'Morning walks?',
   status: 'PENDING',
-  sender: { id: 'other', username: 'alex', discoverable: true },
+  sender: { id: 'other', username: 'alex', discoverable: true, dogs: [{ id: 'dog-1' }] },
 }
 
 describe('PATCH /api/chat-requests/[id]', () => {
@@ -78,7 +78,7 @@ describe('PATCH /api/chat-requests/[id]', () => {
     expect(result).toMatchObject({
       id: 'cr_1',
       status: 'ACCEPTED',
-      otherUser: pendingRequest.sender,
+      otherUser: { ...pendingRequest.sender, hasDog: true },
     })
   })
 

@@ -12,15 +12,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // A user without a dog can't gain dog details unless hasDog is switched on in the same request
-  if (data.hasDog === undefined && !existing.hasDog) {
-    delete data.dogName
-    delete data.dogBreed
-  }
-
   const dbUser = await prisma.user.update({
     where: { id: existing.id },
     data,
+    include: CURRENT_USER_INCLUDE,
   })
 
   // Same shape as the `user` object returned by GET /api/users/profile

@@ -119,3 +119,24 @@ export function toGoogleIcon(icon: MarkerIconDefinition): google.maps.Icon {
     anchor: new google.maps.Point(icon.anchor.x, icon.anchor.y),
   }
 }
+
+export const LOST_DOG_MARKER_COLOR = '#DC2626'
+
+/** Lost-dog alert pin: red with an amber halo and an exclamation mark, unlike any place type. */
+export function getLostDogMarkerIcon(): MarkerIconDefinition {
+  const glyph =
+    '<rect x="10.4" y="4" width="3.2" height="10" rx="1.6"/><circle cx="12" cy="18.5" r="2"/>'
+  const svg = pinSvg(
+    LOST_DOG_MARKER_COLOR,
+    `<g transform="translate(6.6 6.6) scale(.9)" fill="#ffffff">${glyph}</g>`,
+    `<path d="${PIN_PATH}" fill="none" stroke="#F59E0B" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round"/>`
+  )
+
+  return {
+    url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+    size: { width: MARKER_WIDTH, height: MARKER_HEIGHT },
+    anchor: { ...MARKER_ANCHOR },
+    color: LOST_DOG_MARKER_COLOR,
+    glyph,
+  }
+}

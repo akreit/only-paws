@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent, makeError } from '../../../../helpers/server'
+import { createMockDog } from '../../../../fixtures/factories'
 
 const mocks = setupServerMocks()
 const handler = (await import('#server/api/chat-requests/index.post')).default
@@ -13,9 +14,7 @@ const recipient = {
   bio: null,
   homeCity: 'Seattle',
   neighborhood: 'Ballard',
-  hasDog: true,
-  dogName: 'Luna',
-  dogBreed: 'Corgi',
+  dogs: [createMockDog({ name: 'Luna', breed: 'Corgi' })],
   lookingFor: ['FRIENDS'],
   discoverable: true,
 }
@@ -149,7 +148,7 @@ describe('POST /api/chat-requests', () => {
     expect(result).toMatchObject({
       id: 'cr_1',
       status: 'PENDING',
-      otherUser: recipient,
+      otherUser: { ...recipient, hasDog: true },
     })
   })
 })

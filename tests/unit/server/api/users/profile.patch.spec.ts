@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent } from '../../../../helpers/server'
-import { createMockUser } from '../../../../fixtures/factories'
+import { createMockDog, createMockUser } from '../../../../fixtures/factories'
+import { CURRENT_USER_INCLUDE } from '#server/utils/user'
 
 const mocks = setupServerMocks()
 
@@ -34,7 +35,7 @@ describe('PATCH /api/users/profile', () => {
   it('creates the database user on first contact instead of returning 404', async () => {
     mocks.readBody.mockResolvedValue({ bio: 'hi' })
     mocks.prisma.user.findUnique.mockResolvedValue(null)
-    mocks.prisma.user.upsert.mockResolvedValue({ id: 'user-1', hasDog: false })
+    mocks.prisma.user.upsert.mockResolvedValue({ id: 'user-1' })
     mocks.prisma.user.update.mockResolvedValue(createMockUser())
 
     await handler(createMockEvent())
@@ -43,6 +44,7 @@ describe('PATCH /api/users/profile', () => {
     expect(mocks.prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: { bio: 'hi' },
+      include: CURRENT_USER_INCLUDE,
     })
   })
 
@@ -55,14 +57,12 @@ describe('PATCH /api/users/profile', () => {
       clerkUserId: 'evil',
       email: 'evil@example.com',
     })
-    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1', hasDog: false })
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
     const updated = {
       ...createMockUser(),
       bio: 'Hi 🐶',
       homeCity: null,
-      hasDog: true,
-      dogName: 'Rex',
-      dogBreed: null,
+      dogs: [createMockDog()],
       lookingFor: ['FRIENDS'],
       extra: 'not returned',
     }
@@ -72,48 +72,43 @@ describe('PATCH /api/users/profile', () => {
 
     expect(mocks.prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      data: { bio: 'Hi 🐶', hasDog: true, dogName: 'Rex', lookingFor: ['FRIENDS'] },
+      data: { bio: 'Hi 🐶', lookingFor: ['FRIENDS'] },
+      include: CURRENT_USER_INCLUDE,
     })
     expect(result).not.toHaveProperty('extra')
+    expect(result).not.toHaveProperty('dogName')
     expect(result).toMatchObject({
       id: 'test-user-1',
       bio: 'Hi 🐶',
       homeCity: null,
       hasDog: true,
-      dogName: 'Rex',
-      dogBreed: null,
+      dogs: [createMockDog()],
       lookingFor: ['FRIENDS'],
     })
   })
 
-  it('clears dog details when hasDog is false', async () => {
-    mocks.readBody.mockResolvedValue({ hasDog: false, dogName: 'Rex' })
-    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1', hasDog: true })
-    mocks.prisma.user.update.mockResolvedValue(createMockUser())
-
-    await handler(createMockEvent())
-
-    expect(mocks.prisma.user.update).toHaveBeenCalledWith({
-      where: { id: 'user-1' },
-      data: { hasDog: false, dogName: null, dogBreed: null },
+  it('ignores the legacy hasDog / dogName / dogBreed fields', async () => {
+    mocks.readBody.mockResolvedValue({
+      hasDog: false,
+      dogName: 'Rex',
+      dogBreed: 'Beagle',
+      homeCity: 'Berlin',
     })
-  })
-
-  it('ignores dog details for a stored user without a dog unless hasDog is enabled', async () => {
-    mocks.readBody.mockResolvedValue({ dogName: 'Rex', homeCity: 'Berlin' })
-    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1', hasDog: false })
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
     mocks.prisma.user.update.mockResolvedValue(createMockUser())
 
-    await handler(createMockEvent())
+    const result = await handler(createMockEvent())
 
     expect(mocks.prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: { homeCity: 'Berlin' },
+      include: CURRENT_USER_INCLUDE,
     })
+    expect(result).toMatchObject({ hasDog: false, dogs: [] })
   })
 
   it('normalises the Instagram handle and allows clearing it', async () => {
-    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1', hasDog: false })
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: 'user-1' })
     mocks.prisma.user.update.mockResolvedValue(createMockUser())
 
     mocks.readBody.mockResolvedValue({ instagramHandle: ' @Rex_Dog ' })
@@ -121,6 +116,7 @@ describe('PATCH /api/users/profile', () => {
     expect(mocks.prisma.user.update).toHaveBeenLastCalledWith({
       where: { id: 'user-1' },
       data: { instagramHandle: 'rex_dog' },
+      include: CURRENT_USER_INCLUDE,
     })
 
     mocks.readBody.mockResolvedValue({ instagramHandle: null })
@@ -128,6 +124,7 @@ describe('PATCH /api/users/profile', () => {
     expect(mocks.prisma.user.update).toHaveBeenLastCalledWith({
       where: { id: 'user-1' },
       data: { instagramHandle: null },
+      include: CURRENT_USER_INCLUDE,
     })
   })
 

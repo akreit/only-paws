@@ -33,7 +33,7 @@ describe('GET /api/chat-requests', () => {
           recipientId: 'u3',
           message: null,
           status: 'ACCEPTED',
-          recipient: { id: 'u3', username: 'leo', discoverable: true },
+          recipient: { id: 'u3', username: 'leo', discoverable: true, dogs: [{ id: 'd3' }] },
         },
       ])
 
@@ -54,7 +54,13 @@ describe('GET /api/chat-requests', () => {
         where: { senderId: 'me', recipient: { discoverable: true } },
       })
     )
-    expect(result.incoming[0]).toMatchObject({ id: 'cr_in', otherUser: { id: 'u2' } })
-    expect(result.outgoing[0]).toMatchObject({ id: 'cr_out', otherUser: { id: 'u3' } })
+    expect(result.incoming[0]).toMatchObject({
+      id: 'cr_in',
+      otherUser: { id: 'u2', hasDog: false },
+    })
+    expect(result.outgoing[0]).toMatchObject({
+      id: 'cr_out',
+      otherUser: { id: 'u3', hasDog: true, dogs: [{ id: 'd3' }] },
+    })
   })
 })

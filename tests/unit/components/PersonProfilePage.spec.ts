@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useUserStore } from '~/stores/user'
 import PersonProfilePage from '~/pages/people/[id].vue'
-import { createMockUser } from '../../fixtures/factories'
+import { createMockDog, createMockUser } from '../../fixtures/factories'
 import { instagramProfileUrl } from '#shared/utils/instagram'
 
 const fetchPersonProfile = vi.fn()
@@ -25,8 +25,20 @@ const targetPerson = {
   homeCity: 'Toronto',
   neighborhood: 'Trinity Bellwoods',
   hasDog: true,
-  dogName: 'Pepper',
-  dogBreed: 'Australian Shepherd',
+  dogs: [
+    createMockDog({
+      id: 'd-pepper',
+      name: 'Pepper',
+      breed: 'Australian Shepherd',
+      sex: 'FEMALE',
+      size: 'MEDIUM',
+      birthYear: 2019,
+      photoUrl: 'https://res.cloudinary.com/demo/image/upload/only-paws/users/p1/dogs/pepper.jpg',
+      getsAlongWith: 'MALES',
+      playStyle: 'MIXED',
+      meetingNewDogs: 'REACTIVE_ON_LEASH',
+    }),
+  ],
   lookingFor: ['FRIENDS'],
   discoverable: true,
 }
@@ -91,8 +103,19 @@ describe('people/[id] page', () => {
     expect(wrapper.find('[data-testid="open-to-meeting-badge"]').text()).toContain(
       'Open to meeting'
     )
-    expect(wrapper.text()).toContain('Pepper')
-    expect(wrapper.text()).toContain('Australian Shepherd')
+    const dog = wrapper.find('[data-testid="person-dogs"] [data-testid="dog-item"]')
+    expect(dog.find('[data-testid="dog-name"]').text()).toBe('Pepper')
+    expect(dog.find('[data-testid="dog-meta"]').text()).toBe(
+      '· Australian Shepherd · F · Medium · b. 2019'
+    )
+    expect(dog.find('img').attributes('src')).toContain('/image/upload/c_fill')
+    const badges = dog.findAll('li')
+    expect(badges[0]!.attributes('data-testid')).toBe('dog-badge-caution')
+    expect(badges.map((b) => b.text())).toEqual([
+      expect.stringContaining('Reactive on leash'),
+      'Good with males',
+      'Mixed play',
+    ])
     expect(wrapper.text()).toContain('Trinity Bellwoods, Toronto')
 
     await wrapper.find('[data-testid="request-to-chat-btn"]').trigger('click')

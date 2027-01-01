@@ -20,7 +20,7 @@ describe('useProfile', () => {
   })
 
   it('fetchProfile stores the profile', async () => {
-    const user = { id: 'u1', hasDog: true }
+    const user = { id: 'u1', hasDog: true, dogs: [{ id: 'd1' }] }
     fetchMock.mockResolvedValue({ user, locations: [], reviews: [] })
     const { fetchProfile, profile, loading } = useProfile()
 

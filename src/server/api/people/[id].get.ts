@@ -19,7 +19,8 @@ export default defineEventHandler(async (event) => {
   }
 
   // Instagram is contact info: only shared once a chat request between the two is accepted
-  const { instagramHandle, ...personCard } = target
+  const { instagramHandle, ...rest } = target
+  const personCard = toPeopleCard(rest)
 
   if (target.id === me.id) {
     return {

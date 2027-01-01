@@ -15,6 +15,8 @@ model User {
   avatarUrl   String?
   homeCity    String?
   neighborhood String?
+  // Deprecated by Dog profiles (#76): no longer read or written by app code.
+  // Kept for backward compatibility with the previous deploy; drop in a follow-up migration.
   hasDog      Boolean  @default(false)
   dogName     String?
   dogBreed    String?
@@ -50,6 +52,8 @@ model User {
   sentChatRequests     ChatRequest[] @relation("ChatRequestSender")
   receivedChatRequests ChatRequest[] @relation("ChatRequestRecipient")
   checkIns  PlaceCheckIn[]
+  lostDogPosts LostDogPost[]
+  dogs         Dog[]
 
   @@index([discoverable, approxLatitude, approxLongitude])
 }
@@ -281,4 +285,103 @@ enum BoardingServiceType {
   DAYCARE_ONLY
   OVERNIGHT_BOARDING
   BOTH
+}
+
+// Lost dog alerts (#75). Only the last-seen pin and a derived area label are stored, never an
+// address. "Expired" is computed at read time from expiresAt (no cron).
+model LostDogPost {
+  id            String        @id @default(cuid())
+  owner         User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId       String
+  dogName       String
+  photoUrls     String[]
+  latitude      Float
+  longitude     Float
+  areaLabel     String
+  lastSeenAt    DateTime
+  description   String?
+  // E.164 with country code; only sent to non-owners while active and showPhone is on
+  contactPhone  String
+  showPhone     Boolean       @default(true)
+  offerWhatsApp Boolean       @default(true)
+  status        LostDogStatus @default(LOST)
+  foundAt       DateTime?
+  expiresAt     DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, status, expiresAt])
+  @@index([status, expiresAt, latitude, longitude])
+}
+
+enum LostDogStatus {
+  LOST
+  FOUND
+}
+
+// Dog profiles (#76): several dogs per owner, no location of their own (they inherit the
+// owner's neighborhood-level visibility)
+model Dog {
+  id            String   @id @default(cuid())
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId       String
+  name          String
+  photoUrl      String?
+  photoPublicId String?
+  breed         String?
+  // Nullable: dogs migrated from User.dogName/dogBreed have no sex or size yet
+  sex           DogSex?
+  size          DogSize?
+  birthYear     Int?
+
+  // Compatibility facts, each "Not sure" until the owner says otherwise
+  getsAlongWith  DogSexPreference  @default(NOT_SURE)
+  fineWithSizes  DogSizePreference @default(NOT_SURE)
+  playStyle      DogPlayStyle      @default(NOT_SURE)
+  meetingNewDogs DogMeetingStyle   @default(NOT_SURE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+}
+
+enum DogSex {
+  MALE
+  FEMALE
+}
+
+enum DogSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum DogSexPreference {
+  MALES
+  FEMALES
+  BOTH
+  NOT_SURE
+}
+
+enum DogSizePreference {
+  SMALL
+  BIG
+  BOTH
+  NOT_SURE
+}
+
+enum DogPlayStyle {
+  GENTLE
+  ROUGH_WRESTLY
+  MIXED
+  NOT_SURE
+}
+
+enum DogMeetingStyle {
+  EASYGOING
+  NEEDS_SLOW_INTRO
+  REACTIVE_ON_LEASH
+  NOT_SURE
 }

@@ -144,26 +144,6 @@
             />
           </div>
 
-          <label class="flex items-center gap-2 text-sm font-medium text-gray-700">
-            <input v-model="form.hasDog" type="checkbox" class="h-4 w-4 rounded border-gray-300" />
-            I have a dog
-          </label>
-
-          <div v-if="form.hasDog" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              id="profile-dog-name"
-              v-model="form.dogName"
-              label="Dog's name"
-              :error="errors.dogName"
-            />
-            <Input
-              id="profile-dog-breed"
-              v-model="form.dogBreed"
-              label="Dog's breed"
-              :error="errors.dogBreed"
-            />
-          </div>
-
           <fieldset>
             <legend class="mb-2 text-sm font-medium text-gray-700">I'm looking for</legend>
             <div class="flex flex-wrap gap-2">
@@ -209,11 +189,6 @@
           <p v-if="profile?.neighborhood || profile?.homeCity" class="text-gray-600">
             📍 {{ [profile?.neighborhood, profile?.homeCity].filter(Boolean).join(', ') }}
           </p>
-          <p v-if="profile?.hasDog" class="text-gray-600">
-            🐶
-            {{ profile.dogName || 'My dog'
-            }}<span v-if="profile.dogBreed"> · {{ profile.dogBreed }}</span>
-          </p>
           <div v-if="profile?.lookingFor?.length" class="flex flex-wrap items-center gap-2">
             <span class="text-sm text-gray-500">Looking for:</span>
             <span
@@ -229,6 +204,10 @@
           Nothing here yet. Tell others about yourself and your dog!
         </p>
       </div>
+
+      <ProfileDogsSection />
+
+      <ProfileLostDogs />
 
       <ProfileMeetPeople />
 
@@ -406,6 +385,8 @@ import Input from '~/components/ui/Input.vue'
 import { useProfile } from '~/composables/useProfile'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
 import ProfileMeetPeople from '~/components/profile/ProfileMeetPeople.vue'
+import ProfileLostDogs from '~/components/profile/ProfileLostDogs.vue'
+import ProfileDogsSection from '~/components/profile/ProfileDogsSection.vue'
 import ChatRequestsPanel from '~/components/people/ChatRequestsPanel.vue'
 
 const { isSignedIn, isLoaded } = useAuth()
@@ -493,23 +474,13 @@ const form = reactive({
   instagramHandle: '',
   neighborhood: '',
   homeCity: '',
-  hasDog: false,
-  dogName: '',
-  dogBreed: '',
   lookingFor: [] as LookingFor[],
 })
 
 const bioCount = computed(() => countCharacters(form.bio.trim()))
 const hasAboutInfo = computed(() => {
   const p = profile.value
-  return !!(
-    p?.bio ||
-    p?.instagramHandle ||
-    p?.neighborhood ||
-    p?.homeCity ||
-    p?.hasDog ||
-    p?.lookingFor?.length
-  )
+  return !!(p?.bio || p?.instagramHandle || p?.neighborhood || p?.homeCity || p?.lookingFor?.length)
 })
 
 function startEditing() {
@@ -518,9 +489,6 @@ function startEditing() {
   form.instagramHandle = p?.instagramHandle ?? ''
   form.neighborhood = p?.neighborhood ?? ''
   form.homeCity = p?.homeCity ?? ''
-  form.hasDog = p?.hasDog ?? false
-  form.dogName = p?.dogName ?? ''
-  form.dogBreed = p?.dogBreed ?? ''
   form.lookingFor = [...(p?.lookingFor ?? [])]
   errors.value = {}
   editing.value = true

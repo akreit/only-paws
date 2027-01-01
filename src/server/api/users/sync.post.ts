@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
       where: { clerkUserId },
       update: profile,
       create: { clerkUserId, ...profile },
+      include: CURRENT_USER_INCLUDE,
     })
   )
 

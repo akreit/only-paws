@@ -13,9 +13,6 @@ describe('validateProfileUpdate', () => {
     const result = validateProfileUpdate({
       bio: '  Hello there  ',
       homeCity: ' Berlin ',
-      hasDog: true,
-      dogName: 'Rex',
-      dogBreed: 'Beagle',
       lookingFor: ['FRIENDS', 'TIPS'],
     })
     expect(result.valid).toBe(true)
@@ -23,9 +20,6 @@ describe('validateProfileUpdate', () => {
     expect(result.data).toEqual({
       bio: 'Hello there',
       homeCity: 'Berlin',
-      hasDog: true,
-      dogName: 'Rex',
-      dogBreed: 'Beagle',
       lookingFor: ['FRIENDS', 'TIPS'],
     })
   })
@@ -41,13 +35,12 @@ describe('validateProfileUpdate', () => {
     expect(result.errors[0].field).toBe('bio')
   })
 
-  it('rejects overlong city, dog name and breed', () => {
+  it('rejects overlong city and neighborhood', () => {
     const result = validateProfileUpdate({
       homeCity: 'a'.repeat(101),
-      dogName: 'a'.repeat(51),
-      dogBreed: 'a'.repeat(101),
+      neighborhood: 'a'.repeat(101),
     })
-    expect(result.errors.map((e) => e.field)).toEqual(['homeCity', 'dogName', 'dogBreed'])
+    expect(result.errors.map((e) => e.field)).toEqual(['homeCity', 'neighborhood'])
   })
 
   it('converts empty strings to null and keeps explicit null', () => {
@@ -59,11 +52,10 @@ describe('validateProfileUpdate', () => {
     const result = validateProfileUpdate({
       bio: 5,
       homeCity: {},
-      hasDog: 'yes',
       lookingFor: 'FRIENDS',
     })
     expect(result.valid).toBe(false)
-    expect(result.errors.map((e) => e.field)).toEqual(['bio', 'homeCity', 'hasDog', 'lookingFor'])
+    expect(result.errors.map((e) => e.field)).toEqual(['bio', 'homeCity', 'lookingFor'])
   })
 
   it('rejects non-object bodies', () => {
@@ -85,10 +77,10 @@ describe('validateProfileUpdate', () => {
     expect(result.data.lookingFor).toEqual(['TIPS', 'PLACES'])
   })
 
-  it('clears dog fields when hasDog is false', () => {
-    const result = validateProfileUpdate({ hasDog: false, dogName: 'Rex', dogBreed: 'Beagle' })
+  it('ignores the legacy dog fields (dogs are edited through /api/dogs)', () => {
+    const result = validateProfileUpdate({ hasDog: true, dogName: 'Rex', dogBreed: 'Beagle' })
     expect(result.valid).toBe(true)
-    expect(result.data).toEqual({ hasDog: false, dogName: null, dogBreed: null })
+    expect(result.data).toEqual({})
   })
 
   it('ignores unknown keys', () => {

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, reactive, ref, watch } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import PeoplePage from '~/pages/people.vue'
+import { createMockDog } from '../../fixtures/factories'
 
 const searchPeople = vi.fn()
 const isSignedIn = ref(true)
@@ -18,8 +19,7 @@ const person = {
   bio: 'Loves long walks',
   homeCity: 'Berlin',
   hasDog: true,
-  dogName: 'Rex',
-  dogBreed: 'Beagle',
+  dogs: [createMockDog({ id: 'd-rex', name: 'Rex', breed: 'Beagle', sex: 'MALE', size: 'SMALL' })],
   lookingFor: ['FRIENDS'],
   distanceLabel: '~3 km',
 }
@@ -97,6 +97,73 @@ describe('people page', () => {
     expect(card.text()).toContain('Loves long walks')
     expect(card.text()).toContain('~3 km')
     expect(wrapper.text()).not.toContain('Load more')
+  })
+
+  it('renders each dog with meta and compatibility badges, caution facts first', async () => {
+    searchPeople.mockResolvedValue(
+      response({
+        people: [
+          {
+            ...person,
+            dogs: [
+              createMockDog({
+                id: 'd-bruno',
+                name: 'Bruno',
+                breed: 'Indie',
+                sex: 'MALE',
+                size: 'LARGE',
+                birthYear: null,
+                getsAlongWith: 'FEMALES',
+                fineWithSizes: 'BOTH',
+                playStyle: 'GENTLE',
+                meetingNewDogs: 'NEEDS_SLOW_INTRO',
+              }),
+              createMockDog({
+                id: 'd-coco',
+                name: 'Coco',
+                breed: 'Beagle',
+                sex: 'FEMALE',
+                size: 'SMALL',
+                birthYear: null,
+                getsAlongWith: 'BOTH',
+                playStyle: 'ROUGH_WRESTLY',
+                meetingNewDogs: 'EASYGOING',
+              }),
+            ],
+          },
+        ],
+      })
+    )
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dogs = wrapper.findAll('[data-testid="person-card"] [data-testid="dog-item"]')
+    expect(dogs).toHaveLength(2)
+    expect(dogs[0]!.find('[data-testid="dog-name"]').text()).toBe('Bruno')
+    expect(dogs[0]!.find('[data-testid="dog-meta"]').text()).toBe('· Indie · M · Large')
+
+    const brunoBadges = dogs[0]!.findAll('li')
+    expect(brunoBadges.map((b) => b.text())).toEqual([
+      expect.stringContaining('Needs slow intro'),
+      'Good with females',
+      'Gentle',
+      'Fine with all sizes',
+    ])
+    expect(brunoBadges[0]!.attributes('data-testid')).toBe('dog-badge-caution')
+    expect(brunoBadges[0]!.classes()).toContain('bg-amber-100')
+
+    const cocoBadges = dogs[1]!.findAll('li').map((b) => b.text())
+    expect(cocoBadges).toEqual(['Easygoing', 'Good with both', 'Rough & wrestly'])
+    expect(dogs[1]!.find('[data-testid="dog-badge-caution"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Not sure')
+  })
+
+  it('shows no dog section for an owner without dogs', async () => {
+    searchPeople.mockResolvedValue(response({ people: [{ ...person, hasDog: false, dogs: [] }] }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="dog-list"]').exists()).toBe(false)
   })
 
   it('shows the profile photo, falling back to the Clerk avatar', async () => {

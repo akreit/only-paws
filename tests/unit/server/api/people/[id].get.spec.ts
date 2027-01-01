@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent, makeError } from '../../../../helpers/server'
+import { createMockDog } from '../../../../fixtures/factories'
 
 const mocks = setupServerMocks()
 const handler = (await import('#server/api/people/[id].get')).default
@@ -18,12 +19,12 @@ const targetUser = {
   bio: 'Early morning walks',
   homeCity: 'Austin',
   neighborhood: 'Zilker',
-  hasDog: true,
-  dogName: 'Milo',
-  dogBreed: 'Labrador',
+  dogs: [createMockDog({ name: 'Milo', breed: 'Labrador', meetingNewDogs: 'NEEDS_SLOW_INTRO' })],
   lookingFor: ['PLAYDATES'],
   discoverable: true,
 }
+/** The card as returned: dogs included, hasDog derived from them */
+const expectedPerson = { ...targetUser, hasDog: true }
 
 describe('GET /api/people/[id]', () => {
   beforeEach(() => {
@@ -62,10 +63,27 @@ describe('GET /api/people/[id]', () => {
     const result = (await handler(createMockEvent())) as Record<string, unknown>
 
     expect(result).toEqual({
-      person: targetUser,
+      person: expectedPerson,
       canRequestChat: true,
       chatRequest: null,
     })
+    expect(mocks.prisma.user.findUnique).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          dogs: expect.objectContaining({ select: expect.any(Object) }),
+        }),
+      })
+    )
+  })
+
+  it('returns hasDog=false and no dogs for an owner without dogs', async () => {
+    mocks.prisma.user.findUnique
+      .mockReset()
+      .mockResolvedValueOnce(me)
+      .mockResolvedValueOnce({ ...targetUser, dogs: [] })
+
+    const result = (await handler(createMockEvent())) as { person: Record<string, unknown> }
+    expect(result.person).toMatchObject({ hasDog: false, dogs: [] })
   })
 
   it('sets canRequestChat=false when the viewer has discoverable off', async () => {
@@ -77,7 +95,7 @@ describe('GET /api/people/[id]', () => {
     const result = (await handler(createMockEvent())) as Record<string, unknown>
 
     expect(result.canRequestChat).toBe(false)
-    expect(result.person).toEqual(targetUser)
+    expect(result.person).toEqual(expectedPerson)
   })
 
   it('sets canRequestChat=false and returns existing chatRequest when one exists', async () => {
@@ -98,7 +116,7 @@ describe('GET /api/people/[id]', () => {
     expect(result.chatRequest).toMatchObject({
       id: 'cr_1',
       status: 'PENDING',
-      otherUser: targetUser,
+      otherUser: expectedPerson,
     })
   })
 

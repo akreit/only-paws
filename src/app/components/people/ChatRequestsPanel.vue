@@ -40,10 +40,7 @@
                 >
                   {{ req.otherUser.username || 'Anonymous' }}
                 </NuxtLink>
-                <p v-if="req.otherUser.hasDog" class="text-sm text-gray-600">
-                  🐶 {{ req.otherUser.dogName || 'Dog'
-                  }}<span v-if="req.otherUser.dogBreed"> · {{ req.otherUser.dogBreed }}</span>
-                </p>
+                <DogCardList :dogs="req.otherUser.dogs" compact class="mt-1" />
                 <p v-if="areaLabel(req.otherUser)" class="text-xs text-gray-500">
                   📍 {{ areaLabel(req.otherUser) }}
                 </p>
@@ -106,10 +103,7 @@
                 >
                   {{ req.otherUser.username || 'Anonymous' }}
                 </NuxtLink>
-                <p v-if="req.otherUser.hasDog" class="text-sm text-gray-600">
-                  🐶 {{ req.otherUser.dogName || 'Dog'
-                  }}<span v-if="req.otherUser.dogBreed"> · {{ req.otherUser.dogBreed }}</span>
-                </p>
+                <DogCardList :dogs="req.otherUser.dogs" compact class="mt-1" />
               </div>
               <span :class="statusBadgeClass(req.status)" data-testid="chat-request-status">
                 {{ statusLabel(req.status) }}
@@ -134,6 +128,7 @@
 import type { ChatRequestAction, ChatRequestItem, ChatRequestStatus, PeopleCardUser } from '~/types'
 import Button from '~/components/ui/Button.vue'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
+import DogCardList from '~/components/dogs/DogCardList.vue'
 
 const { fetchChatRequests, respondToChatRequest } = usePeople()
 

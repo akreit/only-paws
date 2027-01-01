@@ -57,6 +57,32 @@ describe('PATCH /api/lost-dogs/[id]', () => {
     })
   })
 
+  it('rejects a street address as the area label (400)', async () => {
+    mocks.readBody.mockResolvedValue({
+      latitude: 1.5,
+      longitude: 2.5,
+      areaLabel: 'Hauptstraße 5, Mitte, Berlin',
+    })
+    await expect(handler(createMockEvent())).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining('street address'),
+    })
+    expect(mocks.prisma.lostDogPost.update).not.toHaveBeenCalled()
+  })
+
+  it('accepts a resubmitted coordinates fallback label when editing', async () => {
+    mocks.readBody.mockResolvedValue({
+      latitude: 12.34567,
+      longitude: -1.23456,
+      areaLabel: 'the pinned area (12.346, -1.235)',
+    })
+    await handler(createMockEvent())
+
+    expect(mocks.prisma.lostDogPost.update.mock.calls[0][0].data.areaLabel).toBe(
+      'the pinned area (12.346, -1.235)'
+    )
+  })
+
   it('cannot change status or expiry', async () => {
     mocks.readBody.mockResolvedValue({ status: 'LOST', expiresAt: '2099-01-01' })
     await expect(handler(createMockEvent())).rejects.toMatchObject({

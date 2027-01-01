@@ -116,6 +116,8 @@ describe('POST /api/lost-dogs', () => {
     ['missing pin', { latitude: undefined }, 'pin'],
     ['future last-seen time', { lastSeenAt: '2999-01-01T00:00:00Z' }, 'future'],
     ['non-boolean toggle', { showPhone: 'yes' }, 'showPhone'],
+    ['street address as area', { areaLabel: '12 Oranienstraße, Kreuzberg' }, 'street address'],
+    ['postal code in area', { areaLabel: 'Kreuzberg, 10997 Berlin' }, 'street address'],
   ])('rejects %s with 400', async (_label, overrides, message) => {
     mocks.readBody.mockResolvedValue(validBody(overrides))
 
@@ -138,6 +140,14 @@ describe('POST /api/lost-dogs', () => {
 
     const { data } = mocks.prisma.lostDogPost.create.mock.calls[0][0]
     expect(data.areaLabel).toBe('the pinned area (52.520, 13.405)')
+  })
+
+  it('stores a neighborhood label with a numbered block', async () => {
+    mocks.readBody.mockResolvedValue(validBody({ areaLabel: 'Koramangala 4th Block, Bengaluru' }))
+    await handler(createMockEvent())
+
+    const { data } = mocks.prisma.lostDogPost.create.mock.calls[0][0]
+    expect(data.areaLabel).toBe('Koramangala 4th Block, Bengaluru')
   })
 
   it('rejects a non-object body', async () => {

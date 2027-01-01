@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setupServerMocks, createMockEvent, makeError } from '../../../../../helpers/server'
 import { createMockLostDogPost } from '../../../../../fixtures/factories'
 
@@ -51,6 +51,7 @@ describe('POST /api/lost-dogs/[id]/renew', () => {
     expect(data.foundAt).toBeNull()
     expect(data.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 30 * DAY_MS - 1000)
     expect(result).toMatchObject({ state: 'ACTIVE', contactPhone: '+15551234567' })
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalled()
   })
 
   it('can be repeated: renewing again pushes the expiry out again', async () => {
@@ -93,5 +94,82 @@ describe('POST /api/lost-dogs/[id]/renew', () => {
 
     await expect(handler(createMockEvent())).resolves.toMatchObject({ state: 'ACTIVE' })
     expect(mocks.prisma.lostDogPost.count).not.toHaveBeenCalled()
+    // Still takes the owner lock so found/create/expiry cannot slip in unnoticed
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalled()
+  })
+
+  describe('concurrent changes before the transaction', () => {
+    type Post = ReturnType<typeof createMockLostDogPost>
+    // Tiny in-memory table so reads, counts and writes see what other requests did
+    let posts: Post[]
+
+    const byId = (id: string) => posts.find((post) => post.id === id)
+    const interleave = (change: () => void) =>
+      mocks.prisma.$transaction.mockImplementationOnce(
+        async (fn: (tx: typeof mocks.prisma) => unknown) => {
+          change()
+          return fn(mocks.prisma)
+        }
+      )
+
+    beforeEach(() => {
+      posts = [createMockLostDogPost({ id: 'lost-0' }), createMockLostDogPost()]
+      mocks.prisma.lostDogPost.findUnique.mockImplementation(
+        async ({ where }: { where: { id: string } }) => byId(where.id) ?? null
+      )
+      mocks.prisma.lostDogPost.count.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { ownerId: string; status: string; expiresAt: { gt: Date } }
+        }) =>
+          posts.filter(
+            (post) =>
+              post.ownerId === where.ownerId &&
+              post.status === where.status &&
+              post.expiresAt.getTime() > where.expiresAt.gt.getTime()
+          ).length
+      )
+      mocks.prisma.lostDogPost.update.mockImplementation(
+        async ({ where, data }: { where: { id: string }; data: Partial<Post> }) =>
+          Object.assign(byId(where.id)!, data)
+      )
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('rejects when the post was marked found and another created meanwhile (409)', async () => {
+      interleave(() => {
+        Object.assign(byId('lost-1')!, { status: 'FOUND', foundAt: new Date() })
+        posts.push(createMockLostDogPost({ id: 'lost-2' }))
+      })
+
+      await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 409 })
+      expect(mocks.prisma.lostDogPost.update).not.toHaveBeenCalled()
+      expect(byId('lost-1')!.status).toBe('FOUND')
+    })
+
+    it('rejects when the post expired while waiting and another was created (409)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      Object.assign(byId('lost-1')!, { expiresAt: new Date(Date.now() + 60_000) })
+      interleave(() => {
+        vi.setSystemTime(Date.now() + 2 * 60_000)
+        posts.push(createMockLostDogPost({ id: 'lost-2' }))
+      })
+
+      await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 409 })
+      expect(mocks.prisma.lostDogPost.update).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the post was deleted meanwhile', async () => {
+      interleave(() => {
+        posts = posts.filter((post) => post.id !== 'lost-1')
+      })
+
+      await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 404 })
+      expect(mocks.prisma.lostDogPost.update).not.toHaveBeenCalled()
+    })
   })
 })

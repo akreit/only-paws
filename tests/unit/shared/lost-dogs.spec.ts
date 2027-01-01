@@ -10,11 +10,11 @@ import {
   lostDogMapsLink,
   lostDogState,
   lostDogStaticMapUrl,
-  normalizeLostDogArea,
   normalizePhoneNumber,
   telUrl,
   toOwnerLostDogPost,
   toPublicLostDogPost,
+  validateLostDogArea,
   validateLostDogCoordinates,
   validateLostDogDescription,
   validateLostDogLastSeenAt,
@@ -173,7 +173,9 @@ describe('buildLostDogMeta', () => {
 
   it('expired: says so and never offers a call', () => {
     const result = meta({ expiresAt: new Date(NOW.getTime() - 1) })
-    expect(result.title).toBe('LOST: Biscuit')
+    expect(result.title).toBe('EXPIRED: Biscuit')
+    expect(result.ogTitle).toBe('EXPIRED: Biscuit')
+    expect(result.twitterTitle).toBe('EXPIRED: Biscuit')
     expect(result.description).toContain('This alert has expired.')
     expect(result.description).not.toContain('Tap to call')
   })
@@ -232,11 +234,58 @@ describe('validation helpers', () => {
   })
 
   it('normalizes the area label and falls back to rounded coordinates', () => {
-    expect(normalizeLostDogArea('  Old   Town ', 1, 2)).toBe('Old Town')
-    expect(normalizeLostDogArea('x'.repeat(200), 1, 2)).toHaveLength(120)
-    expect(normalizeLostDogArea(undefined, 12.34567, -1.23456)).toBe(
-      'the pinned area (12.346, -1.235)'
-    )
+    const area = (input: unknown, lat = 1, lng = 2) => validateLostDogArea(input, lat, lng)
+    expect(area('  Old   Town ')).toEqual({ ok: true, value: 'Old Town' })
+    expect(area('x'.repeat(200))).toMatchObject({ ok: true, value: 'x'.repeat(120) })
+    const fallback = { ok: true, value: 'the pinned area (12.346, -1.235)' }
+    expect(area(undefined, 12.34567, -1.23456)).toEqual(fallback)
+    expect(area('  ', 12.34567, -1.23456)).toEqual(fallback)
+    // Editing resubmits the stored fallback label; it follows the pin
+    expect(area('the pinned area (12.346, -1.235)', 12.34567, -1.23456)).toEqual(fallback)
+    expect(area('the pinned area (12.346, -1.235)', 1, 2)).toEqual({
+      ok: true,
+      value: 'the pinned area (1.000, 2.000)',
+    })
+  })
+
+  it.each([
+    'Kreuzberg, Berlin',
+    'Indiranagar',
+    'Park Street',
+    'Koramangala 4th Block',
+    'Koramangala 4th Block, Bengaluru',
+    'Sector 2',
+    'District 1, Ho Chi Minh City',
+    'HSR Layout Sector 2',
+    'Alexanderplatz, Berlin',
+    '5th Avenue, New York',
+    'Île-de-France',
+  ])('accepts the neighborhood label %s', (label) => {
+    expect(validateLostDogArea(label, 1, 2)).toEqual({ ok: true, value: label })
+  })
+
+  it.each([
+    '12 Oranienstraße',
+    '221b Baker Street, London',
+    '12-14 Oak Lane',
+    'Oranienstraße 12, Berlin',
+    'Park Street 5',
+    'Main St 12, Springfield',
+    'Oranienstraße, Kreuzberg, Berlin',
+    'Kreuzberg, 10997 Berlin',
+    'Springfield 62704-1234',
+    'Indiranagar, Bengaluru 560 038',
+    'Westminster, London SW1A 1AA',
+    'Ottawa K1A 0B1',
+    'Amsterdam 1012 AB',
+    '9G8F+6X Berlin',
+    '#12, Indiranagar',
+    'No. 7, Indiranagar',
+  ])('rejects the address-like label %s', (label) => {
+    expect(validateLostDogArea(label, 1, 2)).toEqual({
+      ok: false,
+      error: 'Use a neighborhood or area name, not a street address',
+    })
   })
 })
 

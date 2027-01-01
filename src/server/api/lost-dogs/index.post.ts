@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
 
   const created = await withDatabaseErrorHandling(() =>
     prisma.$transaction(async (tx) => {
+      await lockLostDogOwner(tx, me.id)
       await assertLostDogCapacity(tx, me.id, now)
       return tx.lostDogPost.create({
         data: {

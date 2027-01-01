@@ -1,8 +1,9 @@
 import { toPublicLostDogPost } from '#shared/utils/lost-dogs'
 
 const MAX_RESULTS = 200
-// Public and never carries phone numbers: let the CDN serve it briefly
-const LIST_CACHE_CONTROL = 'public, max-age=0, s-maxage=30, stale-while-revalidate=60'
+// Public and never carries phone numbers: let the CDN serve it briefly. No
+// stale-while-revalidate, so found or expired pins disappear within seconds
+const LIST_CACHE_CONTROL = 'public, max-age=0, s-maxage=10'
 
 function parseBound(value: unknown, limit: number): number | null {
   if (typeof value !== 'string' || !value.trim()) return null

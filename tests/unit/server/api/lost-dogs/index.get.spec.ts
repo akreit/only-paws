@@ -25,6 +25,16 @@ describe('GET /api/lost-dogs', () => {
     expect(result[0]).toMatchObject({ id: 'lost-1', state: 'ACTIVE' })
   })
 
+  it('lets the CDN cache briefly without serving stale pins', async () => {
+    await handler(createMockEvent())
+
+    expect(mocks.setResponseHeader).toHaveBeenCalledWith(
+      expect.anything(),
+      'Cache-Control',
+      'public, max-age=0, s-maxage=10'
+    )
+  })
+
   it('never includes the contact phone, even for active posts showing it', async () => {
     const result = await handler(createMockEvent())
 

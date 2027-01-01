@@ -148,11 +148,52 @@ export function validateLostDogLastSeenAt(input: unknown, now: Date = new Date()
   return { ok: true, value: date }
 }
 
-/** Neighborhood / area label only; falls back to a rounded-coordinates label. */
-export function normalizeLostDogArea(input: unknown, latitude: number, longitude: number): string {
+const AREA_FALLBACK_PATTERN = /^the pinned area \(-?\d+\.\d+, -?\d+\.\d+\)$/
+// Street words; the German forms also match as compound suffixes ("Hauptstraße")
+const STREET_WORD_PATTERN =
+  /\b(street|st|road|rd|avenue|ave|lane|ln|drive|dr|boulevard|blvd|highway|hwy|way|court|ct|place|pl|terrace|calle|rue|via|avenida|marg)\b|(straße|strasse|str|gasse|weg|allee|platz|damm|ring)\b/i
+// A cardinal number such as a house number ("12", "12a"); ordinals like "4th" do not match
+const CARDINAL_NUMBER_PATTERN = /\b\d+[a-z]?\b/i
+const ADDRESS_PATTERNS = [
+  /\d{4,}/, // postal codes (10997, 560034) and other long numbers
+  /\b\d{3} \d{3}\b/, // spaced Indian PIN codes (560 034)
+  /\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/, // UK postcodes (SW1A 1AA)
+  /\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/, // Canadian postal codes (K1A 0B1)
+  /\b\d{4} ?[A-Z]{2}\b/, // Dutch postal codes (1012 AB)
+  /[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]*/i, // plus codes (9G8F+6X)
+  /#\s*\d|\bno\.?\s*\d/i, // "#12", "No. 12"
+]
+
+/**
+ * Neighborhood / area label only; falls back to a rounded-coordinates label. The client
+ * derives it from the reverse geocoder ("Kreuzberg, Berlin"), so anything that looks like a
+ * street address (house numbers, postal or plus codes, more than "area, city") is rejected.
+ */
+export function validateLostDogArea(
+  input: unknown,
+  latitude: number,
+  longitude: number
+): Result<string> {
   const trimmed = typeof input === 'string' ? input.trim().replace(/\s+/g, ' ') : ''
-  if (trimmed) return Array.from(trimmed).slice(0, MAX_LOST_DOG_AREA_LENGTH).join('')
-  return `the pinned area (${latitude.toFixed(3)}, ${longitude.toFixed(3)})`
+  // Edits resubmit a stored fallback label; regenerate it so it always follows the pin
+  if (!trimmed || AREA_FALLBACK_PATTERN.test(trimmed)) {
+    return { ok: true, value: `the pinned area (${latitude.toFixed(3)}, ${longitude.toFixed(3)})` }
+  }
+  const label = Array.from(trimmed).slice(0, MAX_LOST_DOG_AREA_LENGTH).join('')
+  const parts = label.split(',').map((part) => part.trim())
+  const addressLike =
+    parts.length > 2 ||
+    ADDRESS_PATTERNS.some((pattern) => pattern.test(label)) ||
+    parts.some(
+      (part) =>
+        // Leading house number ("12 Main", "12-14 Oak")
+        /^\d+[a-z]?(\s*[-/]\s*\d+[a-z]?)?(\s|$)/i.test(part) ||
+        (STREET_WORD_PATTERN.test(part) && CARDINAL_NUMBER_PATTERN.test(part))
+    )
+  if (addressLike) {
+    return { ok: false, error: 'Use a neighborhood or area name, not a street address' }
+  }
+  return { ok: true, value: label }
 }
 
 interface GeocoderResultLike {
@@ -360,7 +401,7 @@ export function buildLostDogMeta(
     title = `FOUND: ${post.dogName}`
     description = `${post.dogName} is back home. Thank you for sharing!`
   } else {
-    title = `LOST: ${post.dogName}`
+    title = `${post.state === 'EXPIRED' ? 'EXPIRED' : 'LOST'}: ${post.dogName}`
     const lastSeen = `Last seen near ${post.areaLabel}, ${formatLostDogRelativeTime(post.lastSeenAt, now)}.`
     if (post.state === 'EXPIRED') {
       description = `${lastSeen} This alert has expired.`

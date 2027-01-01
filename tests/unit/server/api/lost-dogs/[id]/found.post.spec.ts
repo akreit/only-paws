@@ -13,6 +13,10 @@ describe('POST /api/lost-dogs/[id]/found', () => {
     mocks.prisma.user.findUnique.mockResolvedValue({ id: 'owner-1', clerkUserId: 'clerk_owner' })
     mocks.getRouterParam.mockReturnValue('lost-1')
     mocks.prisma.lostDogPost.findUnique.mockResolvedValue(createMockLostDogPost())
+    mocks.prisma.$queryRaw.mockResolvedValue([])
+    mocks.prisma.$transaction.mockImplementation(async (fn: (tx: typeof mocks.prisma) => unknown) =>
+      fn(mocks.prisma)
+    )
     mocks.prisma.lostDogPost.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => createMockLostDogPost(data)
     )
@@ -38,6 +42,8 @@ describe('POST /api/lost-dogs/[id]/found', () => {
     expect(data.status).toBe('FOUND')
     expect(data.foundAt).toBeInstanceOf(Date)
     expect(result.state).toBe('FOUND')
+    // Under the same owner lock as create/renew
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalled()
   })
 
   it('is a no-op for posts that are already found', async () => {
@@ -45,6 +51,24 @@ describe('POST /api/lost-dogs/[id]/found', () => {
       createMockLostDogPost({ status: 'FOUND', foundAt: new Date() })
     )
     await expect(handler(createMockEvent())).resolves.toMatchObject({ state: 'FOUND' })
+    expect(mocks.prisma.lostDogPost.update).not.toHaveBeenCalled()
+  })
+
+  it('still marks found when a concurrent renew reopened the post meanwhile', async () => {
+    mocks.prisma.lostDogPost.findUnique
+      .mockResolvedValueOnce(createMockLostDogPost({ status: 'FOUND', foundAt: new Date() }))
+      .mockResolvedValueOnce(createMockLostDogPost())
+
+    await expect(handler(createMockEvent())).resolves.toMatchObject({ state: 'FOUND' })
+    expect(mocks.prisma.lostDogPost.update.mock.calls[0][0].data.status).toBe('FOUND')
+  })
+
+  it('returns 404 when the post was deleted meanwhile', async () => {
+    mocks.prisma.lostDogPost.findUnique
+      .mockResolvedValueOnce(createMockLostDogPost())
+      .mockResolvedValueOnce(null)
+
+    await expect(handler(createMockEvent())).rejects.toMatchObject({ statusCode: 404 })
     expect(mocks.prisma.lostDogPost.update).not.toHaveBeenCalled()
   })
 })

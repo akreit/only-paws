@@ -18,6 +18,8 @@ import { parseReviewUpdate } from '../../src/server/utils/review-update'
 import {
   activeLostDogWhere,
   assertLostDogCapacity,
+  findLockedLostDogPost,
+  lockLostDogOwner,
   parseLostDogInput,
   requireOwnedLostDogPost,
 } from '../../src/server/utils/lost-dogs'
@@ -121,6 +123,8 @@ export function setupServerMocks() {
   vi.stubGlobal('parseReviewUpdate', parseReviewUpdate)
   vi.stubGlobal('activeLostDogWhere', activeLostDogWhere)
   vi.stubGlobal('assertLostDogCapacity', assertLostDogCapacity)
+  vi.stubGlobal('lockLostDogOwner', lockLostDogOwner)
+  vi.stubGlobal('findLockedLostDogPost', findLockedLostDogPost)
   vi.stubGlobal('parseLostDogInput', parseLostDogInput)
   vi.stubGlobal('requireOwnedLostDogPost', requireOwnedLostDogPost)
 

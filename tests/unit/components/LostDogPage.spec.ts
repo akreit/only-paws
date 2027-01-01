@@ -169,6 +169,7 @@ describe('/lost/[id] page', () => {
     expect(wrapper.find('[data-testid="lost-status"]').text()).toBe('This alert has expired')
     expect(wrapper.find('[data-testid="lost-contact"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="lost-renew"]').exists()).toBe(false)
+    expect(seoMeta().ogTitle).toBe('EXPIRED: Biscuit')
     expect(seoMeta().ogDescription).toContain('This alert has expired.')
   })
 

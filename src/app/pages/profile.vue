@@ -230,6 +230,8 @@
         </p>
       </div>
 
+      <ProfileLostDogs />
+
       <ProfileMeetPeople />
 
       <ChatRequestsPanel />
@@ -406,6 +408,7 @@ import Input from '~/components/ui/Input.vue'
 import { useProfile } from '~/composables/useProfile'
 import LoadingSpinner from '~/components/ui/LoadingSpinner.vue'
 import ProfileMeetPeople from '~/components/profile/ProfileMeetPeople.vue'
+import ProfileLostDogs from '~/components/profile/ProfileLostDogs.vue'
 import ChatRequestsPanel from '~/components/people/ChatRequestsPanel.vue'
 
 const { isSignedIn, isLoaded } = useAuth()

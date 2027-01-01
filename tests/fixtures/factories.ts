@@ -62,3 +62,33 @@ export function createMockPhoto(overrides = {}) {
     ...overrides,
   }
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A LostDogPost row as Prisma returns it (active unless overridden). */
+export function createMockLostDogPost(overrides: Record<string, unknown> = {}) {
+  const now = Date.now()
+  return {
+    id: 'lost-1',
+    ownerId: 'owner-1',
+    dogName: 'Biscuit',
+    photoUrls: [
+      'https://res.cloudinary.com/demo/image/upload/v1/biscuit.jpg',
+      'https://res.cloudinary.com/demo/image/upload/v1/biscuit-2.jpg',
+    ],
+    latitude: 52.52,
+    longitude: 13.405,
+    areaLabel: 'Kreuzberg, Berlin',
+    lastSeenAt: new Date(now - 2 * 60 * 60 * 1000),
+    description: 'Red collar, scared. Please do not chase.',
+    contactPhone: '+15551234567',
+    showPhone: true,
+    offerWhatsApp: true,
+    status: 'LOST',
+    foundAt: null,
+    expiresAt: new Date(now + 20 * DAY_MS),
+    createdAt: new Date(now - 10 * DAY_MS),
+    updatedAt: new Date(now - DAY_MS),
+    ...overrides,
+  }
+}

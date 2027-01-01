@@ -15,6 +15,14 @@ import {
 import { PEOPLE_CARD_SELECT, PUBLIC_USER_SELECT } from '../../src/server/utils/public-user'
 import { parseDealbreakerFields, parseLocationUpdate } from '../../src/server/utils/location-update'
 import { parseReviewUpdate } from '../../src/server/utils/review-update'
+import {
+  activeLostDogWhere,
+  assertLostDogCapacity,
+  findLockedLostDogPost,
+  lockLostDogOwner,
+  parseLostDogInput,
+  requireOwnedLostDogPost,
+} from '../../src/server/utils/lost-dogs'
 
 export function makeError(opts: { statusCode: number; message: string; data?: unknown }) {
   const err = new Error(opts.message) as Error & { statusCode: number; data?: unknown }
@@ -65,6 +73,13 @@ export function setupServerMocks() {
       updateMany: vi.fn(),
       count: vi.fn(),
     },
+    lostDogPost: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      count: vi.fn(),
+    },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   }
@@ -106,6 +121,12 @@ export function setupServerMocks() {
   vi.stubGlobal('parseDealbreakerFields', parseDealbreakerFields)
   vi.stubGlobal('parseLocationUpdate', parseLocationUpdate)
   vi.stubGlobal('parseReviewUpdate', parseReviewUpdate)
+  vi.stubGlobal('activeLostDogWhere', activeLostDogWhere)
+  vi.stubGlobal('assertLostDogCapacity', assertLostDogCapacity)
+  vi.stubGlobal('lockLostDogOwner', lockLostDogOwner)
+  vi.stubGlobal('findLockedLostDogPost', findLockedLostDogPost)
+  vi.stubGlobal('parseLostDogInput', parseLostDogInput)
+  vi.stubGlobal('requireOwnedLostDogPost', requireOwnedLostDogPost)
 
   return {
     prisma,

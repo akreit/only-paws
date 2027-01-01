@@ -50,6 +50,7 @@ model User {
   sentChatRequests     ChatRequest[] @relation("ChatRequestSender")
   receivedChatRequests ChatRequest[] @relation("ChatRequestRecipient")
   checkIns  PlaceCheckIn[]
+  lostDogPosts LostDogPost[]
 
   @@index([discoverable, approxLatitude, approxLongitude])
 }
@@ -281,4 +282,37 @@ enum BoardingServiceType {
   DAYCARE_ONLY
   OVERNIGHT_BOARDING
   BOTH
+}
+
+// Lost dog alerts (#75). Only the last-seen pin and a derived area label are stored, never an
+// address. "Expired" is computed at read time from expiresAt (no cron).
+model LostDogPost {
+  id            String        @id @default(cuid())
+  owner         User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId       String
+  dogName       String
+  photoUrls     String[]
+  latitude      Float
+  longitude     Float
+  areaLabel     String
+  lastSeenAt    DateTime
+  description   String?
+  // E.164 with country code; only sent to non-owners while active and showPhone is on
+  contactPhone  String
+  showPhone     Boolean       @default(true)
+  offerWhatsApp Boolean       @default(true)
+  status        LostDogStatus @default(LOST)
+  foundAt       DateTime?
+  expiresAt     DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, status, expiresAt])
+  @@index([status, expiresAt, latitude, longitude])
+}
+
+enum LostDogStatus {
+  LOST
+  FOUND
 }

@@ -93,6 +93,7 @@ export function usePhotos() {
   return {
     loading,
     uploadProgress,
+    uploadToCloudinary,
     uploadPhoto,
     deletePhoto,
   }

@@ -67,6 +67,18 @@
               <span>Drop pin for a walking stretch</span>
             </button>
           </div>
+
+          <div v-if="isSignedIn" class="mt-2">
+            <button
+              type="button"
+              data-testid="report-lost-dog-btn"
+              class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-800 transition-colors hover:bg-red-100"
+              @click="lostDogLayer?.openCreate()"
+            >
+              <span>🚨</span>
+              <span>Report lost dog</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -171,6 +183,10 @@
           <img :src="type.markerUrl" alt="" class="h-[25px] w-[18px]" />
           <span class="text-sm text-gray-700">{{ type.label }}</span>
         </li>
+        <li class="flex items-center gap-2 py-0.5">
+          <img :src="getLostDogMarkerIcon().url" alt="" class="h-[25px] w-[18px]" />
+          <span class="text-sm text-gray-700">Lost dog</span>
+        </li>
       </ul>
     </div>
 
@@ -191,6 +207,8 @@
       @dismiss="dismissAll"
       @open-location="handleOpenLocation"
     />
+
+    <LostDogMapLayer ref="lostDogLayer" :is-signed-in="!!isSignedIn" />
   </div>
 
   <!-- Add Location Modal -->
@@ -240,7 +258,7 @@ import {
 } from '~/types'
 import { DEFAULT_MAP_CENTER, LOCATION_TYPE_LABELS, LOCATION_TYPE_ICONS } from '~/utils/constants'
 import { useElementBounding, useMediaQuery } from '@vueuse/core'
-import { getMarkerIcon, toGoogleIcon } from '~/utils/map-markers'
+import { getLostDogMarkerIcon, getMarkerIcon, toGoogleIcon } from '~/utils/map-markers'
 import { mapSheetInset } from '~/utils/map-layout'
 import {
   buildLocationInputFromGooglePlace,
@@ -257,6 +275,7 @@ import AddLocationForm from '~/components/location/AddLocationForm.vue'
 import WalkingStretchModal from '~/components/location/WalkingStretchModal.vue'
 import MapLocationPanel from '~/components/location/MapLocationPanel.vue'
 import MapPlacePreviewCard from '~/components/location/MapPlacePreviewCard.vue'
+import LostDogMapLayer from '~/components/lost/LostDogMapLayer.vue'
 
 const { isSignedIn } = useAuth()
 const route = useRoute()
@@ -270,6 +289,7 @@ const mapContainer = ref<HTMLElement>()
 const locationPanel = ref<InstanceType<typeof MapLocationPanel>>()
 const locateControl = ref<HTMLElement>()
 const locateControlReady = ref(false)
+const lostDogLayer = ref<InstanceType<typeof LostDogMapLayer>>()
 const showAddModal = ref(false)
 const manualAddLocation = ref<Partial<CreateLocationInput> | null>(null)
 const showWalkingModal = ref(false)
